@@ -2,7 +2,7 @@
 # Agent Safety Orchestrator — manual (non-plugin) installer.
 #
 # RECOMMENDED install is via the Claude Code plugin system:
-#   /plugin marketplace add <your-org>/agent-safety-orchestrator
+#   /plugin marketplace add tychenn/agent-safety-orchestrator
 #   /plugin install agent-safety-orchestrator@safety-tools
 #   /reload-plugins
 #
