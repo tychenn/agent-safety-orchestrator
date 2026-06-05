@@ -2,7 +2,7 @@
 # Review and MERGE these keys into your $CODEX_HOME/config.toml (do not blindly
 # overwrite your existing config).
 #
-# The hook leg (hooks.json + codex_hook.py) is the PRIMARY, deterministic
+# The hook layer (hooks.json + codex_hook.py) is the PRIMARY, deterministic
 # enforcement. But Codex's PreToolUse hook does NOT reliably intercept
 # unified_exec streaming shell or WebSearch, and there is no Task tool. These
 # OS-level / approval settings BACKSTOP the atoms the hook can't deterministically
@@ -10,7 +10,7 @@
 # human-in-the-loop path for the escalate-to-human-sentinel archetype.
 
 [features]
-hooks = true                       # enable the hook leg (default on)
+hooks = true                       # enable the hook layer (default on)
 
 # OS-enforced sandbox: even a shell/web call the hook misses cannot exfiltrate
 # data or wreck the filesystem.

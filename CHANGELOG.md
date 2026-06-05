@@ -12,10 +12,10 @@ Multi-host: the same safety core now installs on **OpenAI Codex** as well as Cla
 - **OpenAI Codex adapter** (`adapters/codex/`) — a thin hook bridge
   (`codex_hook.py`) that translates Codex hook events into the **same** matcher
   core and returns Codex's `permissionDecision: deny` / `exit 2`, so the hook
-  leg is **deterministic on Codex too**. Ships a Codex `hooks.json`, a
+  layer is **deterministic on Codex too**. Ships a Codex `hooks.json`, a
   `config.backstop.toml` (sandbox + approvals) for the channels Codex
   `PreToolUse` can't intercept (`unified_exec` streaming shell, `WebSearch`), and
-  a safe installer. The 15 skills are reused as-is for the Codex skill leg.
+  a safe installer. The 15 skills are reused as-is for the Codex skill layer.
 - **Unified installer** — repo-root `./install.sh` is now a dispatcher
   (`--host claude | codex | both | auto`) that auto-detects installed agents and
   installs onto each.
@@ -37,11 +37,11 @@ Initial public release as a Claude Code plugin.
 ### Added
 - **95 safety atoms** across **19 archetypes** and **5 execution phases**
   (input-understanding / planning / tool-invocation / output-generation / cross-cutting).
-- **Two enforcement legs:**
-  - **Hook leg** — 8 always-on matcher scripts wired into `UserPromptSubmit` /
+- **Two enforcement layers:**
+  - **Hook layer** — 8 always-on matcher scripts wired into `UserPromptSubmit` /
     `PreToolUse` / `PostToolUse` / `Stop`, covering 60 pure-hook + 21 hybrid
     fast-path atoms; block (`exit 2`) or warn before a tool runs.
-  - **Skill leg** — a model-invoked `safety-router-skill` meta-skill that routes,
+  - **Skill layer** — a model-invoked `safety-router-skill` meta-skill that routes,
     per execution phase, to 14 archetype safety skills (14 skill + 21 hybrid
     LLM-fallback atoms), loaded via progressive disclosure.
 - **Supply-chain checks** (typosquat / hallucinated package / CVE) against
