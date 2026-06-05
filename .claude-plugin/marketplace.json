@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "safety-tools",
+  "description": "Safety tooling marketplace — currently ships the Agent Safety Orchestrator, a training-free, multi-layer safety plugin for LLM agents.",
+  "owner": {
+    "name": "<your name or org>",
+    "url": "https://github.com/<your-org>"
+  },
+  "version": "1.1.0",
+  "plugins": [
+    {
+      "name": "agent-safety-orchestrator",
+      "source": "./",
+      "description": "Defense-in-depth agent safety: 95 atoms / 19 archetypes / 5 phases, enforced by always-on deterministic hooks + a model-invoked Router over 14 phase-aware safety skills. Blocks prompt injection, data exfiltration, supply-chain attacks, destructive commands, and secret/PII leaks.",
+      "version": "1.1.0",
+      "license": "MIT",
+      "category": "security",
+      "keywords": [
+        "safety",
+        "security",
+        "guardrails",
+        "prompt-injection",
+        "supply-chain-security",
+        "mcp-security"
+      ]
+    }
+  ]
+}

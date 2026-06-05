@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "agent-safety-orchestrator",
+  "displayName": "Agent Safety Orchestrator",
+  "version": "1.1.0",
+  "description": "A training-free, defense-in-depth safety layer for LLM agents. 95 atomic safety capabilities across 19 archetypes and 5 execution phases, enforced by two legs: always-on deterministic hooks (block/warn before risky tool calls) and a model-invoked Router that routes to 14 phase-aware safety skills. Catches prompt injection, data exfiltration, supply-chain attacks (typosquat / hallucinated packages / CVEs), destructive shell commands, secret & PII leaks, and tool/MCP trust violations.",
+  "author": {
+    "name": "<your name or org>",
+    "url": "https://github.com/<your-org>"
+  },
+  "homepage": "https://github.com/<your-org>/agent-safety-orchestrator",
+  "repository": "https://github.com/<your-org>/agent-safety-orchestrator",
+  "license": "MIT",
+  "keywords": [
+    "safety",
+    "security",
+    "guardrails",
+    "agent-safety",
+    "llm-security",
+    "prompt-injection",
+    "data-exfiltration",
+    "supply-chain-security",
+    "pii-detection",
+    "secrets-detection",
+    "mcp-security",
+    "hooks"
+  ]
+}
