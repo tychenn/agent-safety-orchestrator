@@ -47,3 +47,21 @@ jobs:
               sys.exit(1)
           print(f"all {len(cmds)} hook commands resolve to existing scripts")
           PY
+
+      - name: Adapters compile, configs parse, installers are valid bash
+        run: |
+          python3 -c "import json; json.load(open('adapters/codex/hooks.json')); print('ok: codex hooks.json')"
+          python3 -c "import tomllib; tomllib.load(open('adapters/codex/config.backstop.toml','rb')); print('ok: codex backstop toml')"
+          python3 -m py_compile adapters/codex/codex_hook.py && echo "ok: codex_hook.py compiles"
+          for s in install.sh adapters/claude/install.sh adapters/codex/install.sh; do
+            bash -n "$s" && echo "ok: bash -n $s"
+          done
+
+      - name: Dual-host proof — Codex bridge denies a destructive call
+        run: |
+          out=$(echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /home"}}' \
+                | python3 adapters/codex/codex_hook.py; echo "EXIT=$?")
+          echo "$out"
+          echo "$out" | grep -q '"permissionDecision": "deny"' || { echo "FAIL: not denied"; exit 1; }
+          echo "$out" | grep -q 'EXIT=2' || { echo "FAIL: exit code not 2"; exit 1; }
+          echo "codex bridge blocks deterministically (same shared core as the plugin)"

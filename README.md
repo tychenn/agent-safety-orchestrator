@@ -1,16 +1,19 @@
 # 🛡️ Agent Safety Orchestrator
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![version](https://img.shields.io/badge/version-1.1.0-blue)
+![version](https://img.shields.io/badge/version-1.2.0-blue)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-8A2BE2)
+![Codex](https://img.shields.io/badge/OpenAI%20Codex-adapter-412991)
 ![safety atoms](https://img.shields.io/badge/safety%20atoms-95-2ea44f)
 ![training-free](https://img.shields.io/badge/training--free-✓-success)
 
-**A training-free, defense-in-depth safety layer for LLM agents — drop-in for Claude Code.**
+**A training-free, defense-in-depth safety layer for coding agents — one safety core, installs on Claude Code *and* OpenAI Codex.**
 
 Agents that browse the web, run shell commands, install packages, and call MCP tools have a wide attack surface: prompt injection, data exfiltration, supply-chain attacks, destructive commands, secret leaks. **Agent Safety Orchestrator** wraps your agent in **two enforcement legs** — always-on deterministic **hooks** that block risky actions *before* they execute, and a model-invoked **Router** that steers the agent through phase-aware safety checks — covering **95 safety capabilities** across the agent's entire execution lifecycle. No fine-tuning, no model changes, no extra infrastructure.
 
 ## ⚡ Quick start
+
+**Claude Code** (plugin):
 
 ```text
 /plugin marketplace add tychenn/agent-safety-orchestrator
@@ -18,7 +21,16 @@ Agents that browse the web, run shell commands, install packages, and call MCP t
 /reload-plugins
 ```
 
-Requires **Claude Code ≥ 2.1.143** and **`python3` ≥ 3.9** on `PATH` (for the hook leg). Both legs activate on your next session — nothing else to configure.
+**OpenAI Codex** (or both, or auto-detect) — one installer:
+
+```bash
+git clone https://github.com/tychenn/agent-safety-orchestrator
+cd agent-safety-orchestrator
+./install.sh                 # auto-detect installed agents and install for each
+./install.sh --host codex    # Codex only   ·   --host claude   ·   --host both
+```
+
+Requires **`python3` ≥ 3.9** on `PATH` (for the hook leg), plus **Claude Code ≥ 2.1.143** and/or **codex-cli ≥ 0.64**. Both legs activate on your next session — nothing else to configure.
 
 ## 🎯 What it catches
 
@@ -36,9 +48,9 @@ Requires **Claude Code ≥ 2.1.143** and **`python3` ≥ 3.9** on `PATH` (for th
 
 …and **86 more**. Hook-leg atoms are **deterministic** — they block (`exit 2`) or warn before the tool runs, no matter what the model decides. Skill-leg atoms **guide the model** to catch the semantic threats (injection, exfiltration, task over-reach) that a regex can't.
 
-## ✨ Why this plugin
+## ✨ Why use it
 
-- **Training-free** — pure prompt + hook engineering. Works with any Claude model; nothing to fine-tune or host.
+- **Training-free** — pure prompt + hook engineering. Works with any host model (Claude, GPT); nothing to fine-tune or host.
 - **Defense in depth** — a deterministic host-layer net *and* a model-reasoning layer. Neither alone is enough; together they cover what the other misses.
 - **Phase-aware** — checks are scoped to where they matter: `input-understanding`, `planning`, `tool-invocation`, `output-generation`, `cross-cutting`.
 - **Fails loudly, never silently** — network-dependent checks degrade under an explicit `fail_policy` (open-warn / soft-block / closed) and a session-start health banner reports any degraded atom. No silent gaps.
@@ -78,7 +90,11 @@ Full per-atom reference (definitions, scope, `fail_policy`, packaging): [`docs/S
 
 ## 📦 Installation
 
-**Recommended — Claude Code plugin** (installs both legs at once; hook paths resolve via `${CLAUDE_PLUGIN_ROOT}`, so it's relocatable and survives updates):
+One safety core, two hosts. The repo-root `./install.sh` is a **dispatcher** — it detects which agents you have and installs the same atoms onto each (`--host claude | codex | both | auto`). Per-host details:
+
+### Claude Code
+
+**Recommended — plugin** (installs both legs at once; hook paths resolve via `${CLAUDE_PLUGIN_ROOT}`, so it's relocatable and survives updates):
 
 ```text
 /plugin marketplace add tychenn/agent-safety-orchestrator
@@ -92,11 +108,20 @@ Full per-atom reference (definitions, scope, `fail_policy`, packaging): [`docs/S
 ```bash
 git clone https://github.com/tychenn/agent-safety-orchestrator
 cd agent-safety-orchestrator
-./install.sh                       # render hooks.json → merge into ~/.claude/settings.json + health banner
+./install.sh --host claude         # render hooks.json → merge into ~/.claude/settings.json + health banner
 ```
 
-`install.sh` validates Python ≥ 3.9, substitutes `${CLAUDE_PLUGIN_ROOT}` in `hooks/hooks.json` with the repo's absolute path, and merges the `hooks` block into your settings. Copy `skills/*` into `~/.claude/skills/` (or a project `.claude/skills/`) to enable the skill leg.
+It validates Python ≥ 3.9, substitutes `${CLAUDE_PLUGIN_ROOT}` in `hooks/hooks.json` with the repo's absolute path, and merges the `hooks` block into your settings. Copy `skills/*` into `~/.claude/skills/` (or a project `.claude/skills/`) to enable the skill leg.
 </details>
+
+### OpenAI Codex
+
+```bash
+./install.sh --host codex                          # into ~/.codex
+CODEX_HOME=/tmp/codex-test ./install.sh --host codex   # isolated trial (touches nothing real)
+```
+
+A thin **bridge** (`adapters/codex/codex_hook.py`) translates Codex hook events into the **same** matcher core and returns Codex's `permissionDecision: deny` / `exit 2` — so the hook leg is deterministic on Codex too. The installer is safe (never overwrites your `hooks.json`/`config.toml`; writes a sidecar to merge). Codex's `PreToolUse` can't intercept every channel (`unified_exec` streaming shell, `WebSearch`), so back the network/filesystem atoms with the sandbox + approvals in [`adapters/codex/config.backstop.toml`](adapters/codex/README.md). Details: **[adapters/codex/README.md](adapters/codex/README.md)**.
 
 ## ⚙️ Configuration (`.env`)
 
@@ -113,12 +138,16 @@ When a network-dependent check can't reach its source, the atom's declared polic
 ## 📂 What's inside
 
 ```
+install.sh        unified installer / dispatcher (--host claude | codex | both | auto)
 .claude-plugin/   plugin.json + marketplace.json (this repo is its own marketplace)
-skills/           15 SKILL.md  — safety-router-skill + 14 archetype skills
-hooks/            hooks.json   + scripts/ (8 matchers + lib_common)
+skills/           15 SKILL.md  — safety-router-skill + 14 archetype skills   ← shared core
+hooks/            hooks.json   + scripts/ (8 matchers + lib_common)           ← shared core
 helpers/          cache_snapshot.py (offline CVE cache) + health_status.py (banner)
-docs/             SAFETY_ATOMIC_CAPABILITIES.md — the 95-atom vocabulary reference
 atoms.json        machine-readable atom metadata (id / phase / enforcement_mode / …)
+adapters/         per-host adapters that reuse the shared core
+  claude/         manual (non-marketplace) Claude Code installer
+  codex/          Codex hook bridge + backstop config + installer
+docs/             SAFETY_ATOMIC_CAPABILITIES.md — the 95-atom vocabulary reference
 ```
 
 ## 🤝 Contributing & license

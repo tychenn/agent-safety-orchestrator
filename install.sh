@@ -1,75 +1,71 @@
 #!/usr/bin/env bash
-# Agent Safety Orchestrator — manual (non-plugin) installer.
+# Agent Safety Orchestrator — unified installer.
 #
-# RECOMMENDED install is via the Claude Code plugin system:
-#   /plugin marketplace add tychenn/agent-safety-orchestrator
-#   /plugin install agent-safety-orchestrator@safety-tools
-#   /reload-plugins
+# ONE safety core, multiple hosts. This dispatcher installs the same atom
+# library onto whichever agent you run — Claude Code, OpenAI Codex, or both —
+# by delegating to the per-host installer under adapters/<host>/.
 #
-# This script is the MANUAL path (no marketplace) — e.g. air-gapped, or wiring
-# hooks straight into settings.json. It renders hooks/hooks.json (substituting
-# ${CLAUDE_PLUGIN_ROOT} with this dir's absolute path) and merges it in.
-# - Validates Python 3.9+
-# - Substitutes ${CLAUDE_PLUGIN_ROOT} in hooks/hooks.json
-# - Optionally merges into ~/.claude/settings.json
-# - Runs health-status banner
+# Usage:
+#   ./install.sh                 # auto-detect installed agents, install for each
+#   ./install.sh --host claude   # Claude Code only  (manual hook merge; or use /plugin)
+#   ./install.sh --host codex    # OpenAI Codex only
+#   ./install.sh --host both     # both
+#   ./install.sh --list          # show what was detected, install nothing
+#
+# Isolated trials (touch nothing real):
+#   CODEX_HOME=/tmp/codex-test    ./install.sh --host codex
+#   CLAUDE_SETTINGS=/tmp/cc.json  ./install.sh --host claude
 
 set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-BUNDLE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CLAUDE_SETTINGS="${CLAUDE_SETTINGS:-$HOME/.claude/settings.json}"
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
 
-echo "Safety Orchestrator installer"
-echo "  bundle root:     $BUNDLE_ROOT"
-echo "  claude settings: $CLAUDE_SETTINGS"
+HOST="auto"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --host)    HOST="${2:-}"; shift 2 ;;
+        --host=*)  HOST="${1#*=}"; shift ;;
+        claude|codex|both|auto) HOST="$1"; shift ;;
+        --list)    HOST="list"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "unknown argument: $1" >&2; echo; usage; exit 2 ;;
+    esac
+done
+
+# --- detect installed agents (binary on PATH, or a home dir, or an env override) ---
+have_claude=0; have_codex=0
+if command -v claude >/dev/null 2>&1 || [ -d "$HOME/.claude" ] || [ -n "${CLAUDE_SETTINGS:-}" ]; then have_claude=1; fi
+if command -v codex  >/dev/null 2>&1 || [ -d "$HOME/.codex" ]  || [ -n "${CODEX_HOME:-}" ];      then have_codex=1;  fi
+
+echo "Agent Safety Orchestrator — unified installer"
+echo "  repo:     $ROOT"
+echo "  detected: Claude Code=$([ $have_claude = 1 ] && echo yes || echo no)   Codex=$([ $have_codex = 1 ] && echo yes || echo no)"
 echo
 
-# 1. Python check
-PY=$(command -v python3 || true)
-if [[ -z "$PY" ]]; then
-    echo "ERROR: python3 not found" >&2
-    exit 1
-fi
-PY_VER=$("$PY" -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')
-if ! "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3,9) else 1)'; then
-    echo "ERROR: python 3.9+ required, found $PY_VER" >&2
-    exit 1
-fi
-echo "  ✓ python $PY_VER"
+run_claude() { echo "=== Claude Code ==="; bash "$ROOT/adapters/claude/install.sh"; }
+run_codex()  { echo "=== Codex ==="; bash "$ROOT/adapters/codex/install.sh"; }
 
-# 2. Substitute ${CLAUDE_PLUGIN_ROOT} in hooks/hooks.json
-SNIPPET_RENDERED="$BUNDLE_ROOT/hooks/settings.json.rendered"
-sed "s#\${CLAUDE_PLUGIN_ROOT}#$BUNDLE_ROOT#g" \
-    "$BUNDLE_ROOT/hooks/hooks.json" \
-    > "$SNIPPET_RENDERED"
-echo "  ✓ rendered hook config → $SNIPPET_RENDERED"
-
-# 3. Optional merge into ~/.claude/settings.json
-if [[ -f "$CLAUDE_SETTINGS" ]]; then
-    echo "  ℹ existing $CLAUDE_SETTINGS detected — manual merge required."
-    echo "    Copy 'hooks' block from $SNIPPET_RENDERED into it."
-else
-    mkdir -p "$(dirname "$CLAUDE_SETTINGS")"
-    cp "$SNIPPET_RENDERED" "$CLAUDE_SETTINGS"
-    echo "  ✓ installed fresh $CLAUDE_SETTINGS"
-fi
-
-# 4. Optional refresh of offline OSV snapshot
-if [[ "${SAFETY_ORCH_REFRESH_DB:-0}" == "1" ]]; then
-    echo
-    echo "Refreshing offline snapshot..."
-    "$PY" -m helpers.cache_snapshot refresh-db
-fi
-
-# 5. Health banner
-echo
-echo "=== Health check ==="
-PYTHONPATH="$BUNDLE_ROOT" "$PY" -m helpers.health_status
+case "$HOST" in
+    list)
+        echo "Detected agents listed above. Nothing installed (--list)."
+        ;;
+    claude) run_claude ;;
+    codex)  run_codex ;;
+    both)   run_claude; echo; run_codex ;;
+    auto)
+        did=0
+        [ $have_claude = 1 ] && { run_claude; did=1; }
+        [ $have_codex  = 1 ] && { [ $did = 1 ] && echo; run_codex; did=1; }
+        if [ $did = 0 ]; then
+            echo "No supported agent detected (looked for the claude/codex binary, ~/.claude, ~/.codex)."
+            echo "Install explicitly:   ./install.sh --host claude | codex | both"
+            echo "Isolated trial:       CODEX_HOME=/tmp/codex-test ./install.sh --host codex"
+            exit 1
+        fi
+        ;;
+    *) echo "unknown --host '$HOST' (use: claude | codex | both | auto)" >&2; exit 2 ;;
+esac
 
 echo
-echo "Done."
-echo
-echo "Next steps:"
-echo "  1. (Optional) Copy .env.example to .env and fill in API keys for Tier-1 atoms."
-echo "  2. (Optional) Set SAFETY_ORCH_REFRESH_DB=1 and rerun to pull offline OSV snapshot."
-echo "  3. Restart Claude Code to load the new hook config."
+echo "All done."

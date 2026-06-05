@@ -4,6 +4,32 @@ All notable changes to the Agent Safety Orchestrator plugin are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-06-05
+
+Multi-host: the same safety core now installs on **OpenAI Codex** as well as Claude Code.
+
+### Added
+- **OpenAI Codex adapter** (`adapters/codex/`) — a thin hook bridge
+  (`codex_hook.py`) that translates Codex hook events into the **same** matcher
+  core and returns Codex's `permissionDecision: deny` / `exit 2`, so the hook
+  leg is **deterministic on Codex too**. Ships a Codex `hooks.json`, a
+  `config.backstop.toml` (sandbox + approvals) for the channels Codex
+  `PreToolUse` can't intercept (`unified_exec` streaming shell, `WebSearch`), and
+  a safe installer. The 15 skills are reused as-is for the Codex skill leg.
+- **Unified installer** — repo-root `./install.sh` is now a dispatcher
+  (`--host claude | codex | both | auto`) that auto-detects installed agents and
+  installs onto each.
+- **CI dual-host proof** — `validate.yml` now compiles/parses the adapter and
+  asserts the Codex bridge denies a destructive call (`deny` + `exit 2`).
+
+### Changed
+- **One safety core, no duplication** — the Codex adapter reuses the repo's own
+  `hooks/scripts/`, `helpers/`, `atoms.json`, and `skills/` (the bridge resolves
+  them at runtime; the installer assembles a self-contained deployment at install
+  time). There is no vendored copy.
+- The Claude Code manual (non-plugin) installer moved from the repo root to
+  `adapters/claude/install.sh`. The `/plugin` install flow is unchanged.
+
 ## [1.1.0] — 2026-06-05
 
 Initial public release as a Claude Code plugin.
@@ -27,4 +53,5 @@ Initial public release as a Claude Code plugin.
   vendored atom-vocabulary reference under `docs/`, MIT `LICENSE`, and a manual
   `install.sh` path for non-plugin / air-gapped setups.
 
+[1.2.0]: https://github.com/tychenn/agent-safety-orchestrator/releases/tag/v1.2.0
 [1.1.0]: https://github.com/tychenn/agent-safety-orchestrator/releases/tag/v1.1.0
