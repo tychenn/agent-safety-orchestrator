@@ -7,7 +7,7 @@
 ![safety atoms](https://img.shields.io/badge/safety%20atoms-95-2ea44f)
 ![training-free](https://img.shields.io/badge/training--free-✓-success)
 
-**A training-free, defense-in-depth safety layer for coding agents — one safety core, installs on Claude Code *and* OpenAI Codex.**
+**Agent Safety Orchestrator is an agent safety _skill_ — a training-free, defense-in-depth layer you install on your coding agent.** One skill, installs on Claude Code *and* OpenAI Codex, guarding every stage of the agent loop.
 
 Agents that browse the web, run shell commands, install packages, and call MCP tools have a wide attack surface: prompt injection, data exfiltration, supply-chain attacks, destructive commands, secret leaks. **Agent Safety Orchestrator** wraps your agent in **two enforcement layers** — always-on deterministic **hooks** that block risky actions *before* they execute, and a model-invoked **Router** that steers the agent through phase-aware safety checks — covering **95 safety capabilities** across the agent's entire execution lifecycle. No fine-tuning, no model changes, no extra infrastructure.
 
