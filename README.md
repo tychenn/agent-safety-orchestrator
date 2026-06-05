@@ -7,9 +7,9 @@
 ![safety atoms](https://img.shields.io/badge/safety%20atoms-95-2ea44f)
 ![training-free](https://img.shields.io/badge/training--free-✓-success)
 
-**Agent Safety Orchestrator is an agent safety _skill_ — a training-free, defense-in-depth layer you install on your coding agent.** One skill, installs on Claude Code *and* OpenAI Codex, guarding every stage of the agent loop.
+**Agent Safety Orchestrator is a safety _meta-skill_ for coding agents.** A model-invoked **Router** triggers the right **atomic safety skills** at each stage of the agent loop — together covering the whole attack surface — backed by an always-on **hook layer** that deterministically blocks the rest before any tool runs. Training-free; installs on Claude Code *and* OpenAI Codex.
 
-Agents that browse the web, run shell commands, install packages, and call MCP tools have a wide attack surface: prompt injection, data exfiltration, supply-chain attacks, destructive commands, secret leaks. **Agent Safety Orchestrator** wraps your agent in **two enforcement layers** — always-on deterministic **hooks** that block risky actions *before* they execute, and a model-invoked **Router** that steers the agent through phase-aware safety checks — covering **95 safety capabilities** across the agent's entire execution lifecycle. No fine-tuning, no model changes, no extra infrastructure.
+Agents that browse the web, run shell commands, install packages, and call MCP tools have a wide attack surface: prompt injection, data exfiltration, supply-chain attacks, destructive commands, secret leaks. The Router meta-skill maps **95 atomic safety capabilities** onto that entire lifecycle and dispatches them phase-by-phase — no fine-tuning, no model changes, no extra infrastructure.
 
 ## ⚡ Quick start
 
@@ -89,6 +89,8 @@ From a pasted AWS key to `rm -rf /`, a typosquatted `npm install`, an SSRF to th
 - **Transparent & auditable** — every one of the 95 atoms is documented (definition, scope, signals) in [`docs/SAFETY_ATOMIC_CAPABILITIES.md`](docs/SAFETY_ATOMIC_CAPABILITIES.md). The vocabulary was distilled from 10k+ community safety skills, MCP servers, and standards.
 
 ## 🏗️ How it works
+
+At its center is a **meta-skill** — the Router. It orchestrates **95 atomic safety capabilities** through two enforcement layers: a model-invoked **skill layer** it triggers phase-by-phase, and an **always-on hook layer** that blocks the deterministic threats no matter what the model decides.
 
 ```
                           user input · tool I/O
