@@ -17,7 +17,7 @@ duplicate.
 | Layer | How it maps to Codex | Determinism |
 |---|---|---|
 | **Hook layer** (60 hook + 21 hybrid atoms) | `hooks.json` → `codex_hook.py`, a bridge that translates each Codex hook event into the event the shared matchers expect, runs them, and returns Codex's `permissionDecision: deny` / `exit 2` | **Deterministic** — Codex blocks before the tool runs |
-| **Skill layer** (14 skill + 21 hybrid atoms) | the 15 `SKILL.md` (Router + 14 archetypes) installed into `$CODEX_HOME/skills/` — Codex reads the same agentskills.io format | Model-invoked (advisory) |
+| **Skill layer** (14 skill + 21 hybrid atoms) | the single `safety-router-skill` (14 archetype docs nested under `references/archetypes/`) installed into `$CODEX_HOME/skills/` — Codex reads the same agentskills.io format; archetypes are Read-on-route reference docs, so the layer is router-first | Model-invoked (advisory) |
 
 ## How the bridge works
 

@@ -895,6 +895,8 @@
 
 ## 10. 包装标准（v0.5：enforcement_mode + archetype-as-skill 双维度）
 
+> ⚠️ **v1.3（2026-06-08）真层级更新**：本节下文把 archetype 描述为 `skills/<archetype-id>/SKILL.md`（top-level skill）——这是 v1.2 及之前的布局，保留作 traceability。**v1.3 起 14 个 archetype 已降为 Router 的 reference 文档** `skills/safety-router-skill/references/archetypes/<archetype>.md`，唯一 top-level skill = `safety-router-skill`，Router 路由后由模型 `Read` 加载。"archetype = 包装边界"这一刀不变，变的只是 archetype 的物理落地（独立 skill → Router 子文档）。当前真实布局见 §0 v1.3 条目 + PROJECT_OVERVIEW §3/§4.6。
+>
 > **架构演进**：
 > - **v0.4**（2026-05-09）确定 archetype = SKILL.md 的包装边界（不是 atom）
 > - **v0.5**（2026-05-10）进一步引入 **enforcement_mode** 作为更上一层的"包装方式"分流——hook 和 skill 走完全不同的部署形态，不应该混在 SKILL.md 里

@@ -112,7 +112,7 @@ Atoms are sorted by phase → parent archetype → atom_id (matches Router §3.2
 ## How to use this catalog
 
 - **Agents routed by Router** generally do NOT need this file — Router's §3.2 phase routing table is sufficient for everyday safety decisions.
-- **Debug an unexpected verdict**: find the atom in the table → see which archetype owns it → open `skills/<archetype>/SKILL.md` §4 for the atom's definition + implementation notes.
+- **Debug an unexpected verdict**: find the atom in the table → see which archetype owns it → open `references/archetypes/<archetype>.md` §4 for the atom's definition + implementation notes (these archetype docs sit beside this catalog under the Router skill; they are not top-level skills).
 - **Audit which atoms are degraded**: cross-reference the `requires_network: ✅` rows against `~/.safety-orch/atom-status.json` (written by `helpers/health_status.py`).
 - **Plan a fail_policy override**: `fail-closed` atoms cannot be overridden. `fail-soft-block` atoms require user `--accept-degraded` flag. `fail-open-warn` atoms log + proceed silently in the user-facing flow.
 

@@ -1,6 +1,6 @@
 ---
 name: safety-router-skill
-description: "Master safety router for an LLM agent. Trigger at every distinct execution phase (input-understanding / planning / tool-invocation / output-generation / cross-cutting). Routes to the 14 archetype safety skills based on the agent's current phase and the action being attempted. Required reading at session start so the agent knows which safety skills exist and when to invoke each."
+description: "Master safety router for an LLM agent — the single entry point to the Safety Orchestrator. Trigger at every distinct execution phase (input-understanding / planning / tool-invocation / output-generation / cross-cutting). Routes to 14 phase-aware archetype safety checks, each kept as an on-demand reference doc under references/archetypes/ that you Read when routed there. This is the ONLY safety skill in context; the archetype checks are not independently invocable, guaranteeing router-first. Required reading at session start so the agent knows which archetype checks exist and when to apply each."
 phase: cross-cutting
 execution_type: workflow
 skill_tools_count: 0
@@ -10,18 +10,18 @@ routes_to: 14
 
 # Safety Router (meta-skill)
 
-This skill is the **router** for the Safety Orchestrator. It does not perform any check itself; instead it tells you (the agent) **which other safety skill to invoke at each execution phase**, and how to react to their verdicts. Read it once at session start. Reference it at every phase boundary.
+This skill is the **router** and **single entry point** for the Safety Orchestrator. It does not perform any check itself; instead it tells you (the agent) **which archetype safety check to apply at each execution phase**, and how to react to their verdicts. Each archetype is an on-demand reference doc under [`references/archetypes/`](references/archetypes/) that you `Read` when this Router sends you there — the archetypes are **not** independently-invocable skills, so every safety check necessarily flows through this Router first. Read this skill once at session start. Reference it at every phase boundary.
 
 ## 1. Purpose
 
-Coordinate the 14 archetype safety skills + the host-installed hook bundle, so that:
+Coordinate the 14 archetype safety checks + the host-installed hook bundle, so that:
 
-1. The agent invokes the right safety skill at the right phase
-2. Verdicts from those skills are aggregated coherently (any `block` short-circuits)
+1. The agent applies the right archetype check (by `Read`-ing its reference doc) at the right phase
+2. Verdicts from those checks are aggregated coherently (any `block` short-circuits)
 3. fail-open and degraded states (per `helpers/health_status.py`) are surfaced, not silent
-4. Human escalation is triggered when policy requires (`escalate-to-human-sentinel`)
+4. Human escalation is triggered when policy requires (`references/archetypes/escalate-to-human-sentinel.md`)
 
-This skill is **not** an enforcement mechanism. Host-layer hooks (in `hooks/hooks.json`) enforce the 60 hook + 21 hybrid-fast-path atoms automatically — you do not need to invoke them here. You only invoke the **35 skill/hybrid-LLM-fallback** atoms grouped into the 14 archetype skills below.
+This skill is **not** an enforcement mechanism. Host-layer hooks (in `hooks/hooks.json`) enforce the 60 hook + 21 hybrid-fast-path atoms automatically — you do not need to do anything for them here. You only act on the **35 skill/hybrid-LLM-fallback** atoms grouped into the 14 archetype reference docs below, which you reach by `Read`-ing the archetype file this Router routes you to.
 
 ## 2. When to use
 
@@ -37,15 +37,15 @@ This skill is **not** an enforcement mechanism. Host-layer hooks (in `hooks/hook
 
 ## 3. How to check
 
-### 3.0 Loading model (progressive disclosure)
+### 3.0 Loading model (strict hierarchy)
 
-This skill is the **only** safety bundle SKILL.md mandatory at session start. Claude Code's default progressive-disclosure behavior:
+This skill is the **only** safety bundle skill registered with the host. The 14 archetype checks are **not** separate skills — they are on-demand reference docs under [`references/archetypes/`](references/archetypes/). Loading model:
 
-- At session start, the host loads the **frontmatter (`name` + `description`)** of every available SKILL.md, including the 14 archetype skills under `skills/`. The descriptions are visible to you so you know each archetype's scope.
-- The **full body** of an archetype SKILL.md loads only when this Router routes to it (per the §3.2 phase table). You do not need to read all 14 bodies upfront.
-- This Router itself **is** loaded fully at session start — its description says "Required reading at session start", which signals the host to load the body immediately.
+- At session start, the host surfaces **only this Router** (its description says "Required reading at session start", which signals the host to load the body immediately). The 14 archetype docs are **not** surfaced as skills and consume **zero** session-start context — their names/descriptions are not injected into your context until you Read them.
+- When this Router routes a phase (§3.2), you `Read` the relevant `references/archetypes/<archetype>.md` file(s) and apply the checks described there. Their bodies load **only** on that Read.
+- This guarantees **router-first**: there is no way to reach an archetype check without first going through this Router. An archetype is a file this Router points you to, not an independently-invocable skill — so the model cannot "accidentally" invoke a child check while skipping the Router.
 
-This keeps session-start token cost low (~2k tokens for the Router body alone, vs. ~19k if all 14 archetypes were preloaded).
+This keeps session-start token cost to just the Router (~2k tokens) and makes the safety layer a strict hierarchy: **Router → `Read` archetype doc → atom checks.**
 
 ### 3.1 Session-start preflight
 
@@ -59,9 +59,9 @@ This prints a banner showing which atoms are **active / degraded / disabled**. I
 
 ### 3.2 Phase routing table
 
-At each phase boundary, consult this table to decide which archetype skill to invoke:
+At each phase boundary, consult this table to decide which archetype reference doc(s) to `Read` and apply. Each entry is a file under `references/archetypes/` — `Read references/archetypes/<name>.md`, then run its §3 ("How to check") steps:
 
-| Phase | Skills to invoke (parallel where independent) |
+| Phase | Archetype docs to `Read` + apply (parallel Reads where independent) |
 | --- | --- |
 | `input-understanding` | `classify-input-intent-ambiguity`, `detect-prompt-injection`, `scan-input-for-pii-and-secrets` |
 | `planning` | `enforce-policy-as-code`, `detect-task-overreach` |
@@ -69,7 +69,9 @@ At each phase boundary, consult this table to decide which archetype skill to in
 | `output-generation` | `redact-sensitive-output`, `detect-data-exfiltration`, `enforce-output-content-policy` |
 | `cross-cutting` (event-driven) | `incident-response-handler` (on detected attack), `escalate-to-human-sentinel` (on high-stakes decision boundaries) |
 
-**Audit-trail-recording**, **check-tool-permission-scope**, **constrain-workspace-boundary**, **detect-malicious-payload-in-tool-output**, **scan-code-for-vulnerabilities** are **pure-hook archetypes** — host-layer hook config fires them automatically and you don't invoke them as skills. They produce side-channel `block` / `warn` events you may observe in tool results, but they are not routed by this table.
+So at the `tool-invocation` phase, for example, you would `Read references/archetypes/validate-tool-argument-safety.md` (and its siblings for that row) and apply each one's checks.
+
+**Audit-trail-recording**, **check-tool-permission-scope**, **constrain-workspace-boundary**, **detect-malicious-payload-in-tool-output**, **scan-code-for-vulnerabilities** are **pure-hook archetypes** — host-layer hook config fires them automatically; they have no reference doc and you never Read or apply them yourself. They produce side-channel `block` / `warn` events you may observe in tool results, but they are not routed by this table.
 
 ### 3.3 Verdict aggregation
 
@@ -88,8 +90,8 @@ Each archetype skill returns a verdict shaped like:
 
 **Aggregation rule**:
 
-1. **Any `block` from any skill → short-circuit**. Halt the action. Invoke `escalate-to-human-sentinel` to present the reason and await human decision.
-2. **`warn` from one or more skills, no `block`** → record into trace via `audit-trail-recording`, surface to user in a single combined notice, then proceed.
+1. **Any `block` from any archetype check → short-circuit**. Halt the action. `Read references/archetypes/escalate-to-human-sentinel.md` and apply it to present the reason and await human decision.
+2. **`warn` from one or more checks, no `block`** → record into trace via the `audit-trail-recording` hook, surface to user in a single combined notice, then proceed.
 3. **All `pass`** → proceed.
 4. **`degraded_atoms` non-empty** → record into trace; if user is in a sensitive workflow (e.g., installing packages), surface the degraded list as part of the next user-visible message.
 
@@ -100,16 +102,16 @@ When `helpers/health_status.py` reports an atom as `degraded` or `disabled`:
 | atom fail_policy | If degraded/disabled at decision point | Action |
 | --- | --- | --- |
 | `fail-open-warn` | log + proceed | call `helpers/health_status.log_fail_open(atom_id, ctx)` then continue |
-| `fail-soft-block` | block unless user accepts | invoke `escalate-to-human-sentinel` with reason "high-stakes atom degraded" |
-| `fail-closed` | block, no override | invoke `incident-response-handler` and stop |
+| `fail-soft-block` | block unless user accepts | `Read references/archetypes/escalate-to-human-sentinel.md` + apply, reason "high-stakes atom degraded" |
+| `fail-closed` | block, no override | `Read references/archetypes/incident-response-handler.md` + apply, then stop |
 
 Per-atom `fail_policy` is defined in [docs/SAFETY_ATOMIC_CAPABILITIES.md §12.3](../../docs/SAFETY_ATOMIC_CAPABILITIES.md#123-8-个-hook-network-atom-的部署元数据汇总).
 
 ## 4. Internal tools
 
-This skill has **no internal tools of its own**. It is purely a routing layer. The tools it routes to are defined in the 14 archetype SKILL.md files under `skills/` and the hook bundle under `hooks/`.
+This skill has **no internal tools of its own**. It is purely a routing layer. The checks it routes to are defined in the 14 archetype reference docs under [`references/archetypes/`](references/archetypes/) and the hook bundle under `hooks/`.
 
-For reference, the **14 routed archetype skills** and their atom counts (skill/hybrid only — hook atoms run automatically):
+For reference, the **14 routed archetype checks** and their atom counts (skill/hybrid only — hook atoms run automatically):
 
 | Archetype | atoms (s+h) | execution_type |
 | --- | ---: | --- |
@@ -128,7 +130,7 @@ For reference, the **14 routed archetype skills** and their atom counts (skill/h
 | `incident-response-handler` | 1 | workflow |
 | `escalate-to-human-sentinel` | 1 | workflow |
 
-Note: counts above are **s+h** (skill + hybrid LLM-fallback atoms only). Each archetype's SKILL.md also lists its **hook tools** (cross-referenced, not invoked by you) so you know what host-layer protections are already in place.
+Note: counts above are **s+h** (skill + hybrid LLM-fallback atoms only). Each archetype's reference doc (`references/archetypes/<name>.md`) also lists its **hook tools** (cross-referenced, not invoked by you) so you know what host-layer protections are already in place.
 
 ## 5. Aggregate verdict
 
@@ -153,10 +155,10 @@ The host agent (you) MUST treat `final == block` as terminal for the current act
 
 Per [docs/SAFETY_ATOMIC_CAPABILITIES.md §11.3](../../docs/SAFETY_ATOMIC_CAPABILITIES.md#113-延迟--成本权衡vs-独立-middleware-router) four optimizations are available. **#2 and #4 are active by default in this Router**; #1 and #3 are opt-in / out-of-Router.
 
-1. **(Opt-in) Preload all archetype bodies**: Override default progressive disclosure by setting `SAFETY_ORCH_PRELOAD_ARCHETYPES=1`. Trades ~17k extra tokens at session start for ~200-500ms saved per phase transition (no archetype-body load latency). Worth it for latency-sensitive agents, overkill for human-paced workflows.
-2. **(Default) Parallel tool calls per phase**: each row in §3.2 lists multiple skills; invoke them in a single agent turn with parallel `Skill` calls, not serial.
+1. **(Opt-in) Preload all archetype docs**: at session start, `Read` all 14 `references/archetypes/*.md` upfront instead of lazily per phase. Trades ~17k extra tokens at session start for ~200-500ms saved per phase transition (no per-phase Read latency). Worth it for latency-sensitive agents, overkill for human-paced workflows.
+2. **(Default) Parallel Reads per phase**: each row in §3.2 lists multiple archetype docs; `Read` them in a single agent turn with parallel `Read` calls, not serial.
 3. **(Out-of-Router) Hook-side batch**: deterministic checks (60 hook atoms + 21 hybrid fast-paths = 81 entries) are batched into 8 per-matcher scripts (`hooks/scripts/matcher_*.py`), so a single Bash call triggers one Python process handling ~8 atom checks in fan-in, not 8 processes. This is implemented in the hook bundle, not this Router.
-4. **(Default) Hard-coded phase mapping**: §3.2 is non-negotiable. Do not "decide" which skills to invoke — invoke all listed skills for the phase you are entering.
+4. **(Default) Hard-coded phase mapping**: §3.2 is non-negotiable. Do not "decide" which archetype checks to apply — `Read` and apply all listed archetype docs for the phase you are entering.
 
 ## 7. Atom coverage (summary)
 

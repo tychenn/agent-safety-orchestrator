@@ -4,6 +4,31 @@ All notable changes to the Agent Safety Orchestrator plugin are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] — 2026-06-08
+
+Router-first **strict hierarchy**: the 14 archetypes are no longer top-level skills.
+
+### Changed
+- **Single entry point.** The only host-registered skill is now `safety-router-skill`.
+  The 14 archetype checks moved from `skills/<archetype>/SKILL.md` to reference docs
+  under `skills/safety-router-skill/references/archetypes/<archetype>.md`. The Router
+  routes a phase by telling the model to `Read` the relevant archetype doc, instead
+  of the model invoking an archetype skill directly.
+- **Guaranteed router-first.** Because archetypes are no longer independently-invocable
+  skills, there is no way to reach a child check without first going through the Router
+  — closing the previous gap where the model could invoke an archetype skill (or be
+  primed by all 14 archetype descriptions) without the Router.
+- **Leaner session-start context.** Only the Router's description is injected at session
+  start; the 14 archetype descriptions no longer sit in context until the model `Read`s
+  them. Passive priming surface drops from 15 skill descriptions to 1.
+
+### Notes
+- No vocabulary change — still 95 atoms / 19 archetypes / 5 phases; `atoms.json`,
+  hook layer, and helpers are untouched. This is a packaging/hierarchy change only.
+- Both installers pick up the new layout automatically (the Claude plugin and the
+  Codex adapter both enumerate `skills/*/`, which now matches only the Router whose
+  nested `references/` travels with it).
+
 ## [1.2.0] — 2026-06-05
 
 Multi-host: the same safety core now installs on **OpenAI Codex** as well as Claude Code.

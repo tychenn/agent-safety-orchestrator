@@ -7,9 +7,9 @@
 ![safety atoms](https://img.shields.io/badge/safety%20atoms-95-2ea44f)
 ![training-free](https://img.shields.io/badge/training--free-✓-success)
 
-**Agent Safety Orchestrator is a safety _meta-skill_ for coding agents.** A model-invoked **Router** routes to the right **archetype safety skills** at each stage of the agent loop — each one bundling several **atomic checks** that together cover the whole attack surface — backed by an always-on **hook layer** that deterministically blocks risky actions before any tool runs. Training-free; installs on Claude Code *and* OpenAI Codex.
+**Agent Safety Orchestrator is a safety _meta-skill_ for coding agents.** A model-invoked **Router** — the single entry point — routes to the right **archetype safety check** at each stage of the agent loop (each archetype is a reference doc the Router tells the model to `Read`, bundling several **atomic checks** that together cover the whole attack surface), backed by an always-on **hook layer** that deterministically blocks risky actions before any tool runs. Training-free; installs on Claude Code *and* OpenAI Codex.
 
-Agents that browse the web, run shell commands, install packages, and call MCP tools have a wide attack surface: prompt injection, data exfiltration, supply-chain attacks, destructive commands, secret leaks. Agent Safety Orchestrator covers **95 atomic safety capabilities** across that entire lifecycle: the Router meta-skill routes phase-by-phase to **14 archetype skills** for the model-reasoned checks, while an always-on hook layer enforces the deterministic ones. No fine-tuning, no model changes, no extra infrastructure.
+Agents that browse the web, run shell commands, install packages, and call MCP tools have a wide attack surface: prompt injection, data exfiltration, supply-chain attacks, destructive commands, secret leaks. Agent Safety Orchestrator covers **95 atomic safety capabilities** across that entire lifecycle: the Router meta-skill routes phase-by-phase to **14 archetype checks** for the model-reasoned atoms, while an always-on hook layer enforces the deterministic ones. No fine-tuning, no model changes, no extra infrastructure.
 
 ## ⚡ Quick start
 
@@ -90,7 +90,7 @@ From a pasted AWS key to `rm -rf /`, a typosquatted `npm install`, an SSRF to th
 
 ## 🏗️ How it works
 
-At its center is a **meta-skill** — the Router — which orchestrates **95 atomic safety capabilities** through two enforcement layers. On the **skill layer** it routes, phase by phase, to **14 archetype safety skills**, each running its own atomic checks; the **always-on hook layer** enforces the deterministic atoms at the host level, no matter what the model decides.
+At its center is a **meta-skill** — the Router, the single entry point — which orchestrates **95 atomic safety capabilities** through two enforcement layers. On the **skill layer** it routes, phase by phase, to **14 archetype safety checks** (reference docs it tells the model to `Read`), each running its own atomic checks; the **always-on hook layer** enforces the deterministic atoms at the host level, no matter what the model decides.
 
 ```
                           user input · tool I/O
@@ -98,27 +98,28 @@ At its center is a **meta-skill** — the Router — which orchestrates **95 ato
          ┌─────────────────────────┴──────────────────────────┐
          │                                                     │
    ┌─────▼──────┐  always-on, deterministic            ┌───────▼────────┐  model-invoked
-   │ HOOK LAYER │  (exit 2 = block · stdout = warn)     │  SKILL LAYER   │  (progressive disclosure)
+   │ HOOK LAYER │  (exit 2 = block · stdout = warn)     │  SKILL LAYER   │  (router-first hierarchy)
    │            │                                       │                │
-   │ 8 matcher  │  UserPromptSubmit · PreToolUse        │ safety-router  │  routes, per phase, to…
-   │ scripts    │  · PostToolUse · Stop                 │    -skill      │  14 archetype skills
-   │ 60 hook +  │                                       │ 14 skill +     │
-   │ 21 hybrid  │ ◄────── shared 95-atom vocab ───────► │ 21 hybrid      │
+   │ 8 matcher  │  UserPromptSubmit · PreToolUse        │ safety-router  │  the only skill; per phase
+   │ scripts    │  · PostToolUse · Stop                 │    -skill      │  tells model to Read…
+   │ 60 hook +  │                                       │ 14 archetype   │  …14 archetype docs
+   │ 21 hybrid  │ ◄────── shared 95-atom vocab ───────► │ docs (14 skill │  (refs, not skills)
+   │            │                                       │ + 21 hybrid)   │
    └────────────┘                                       └────────────────┘
 ```
 
 - **Hook layer** — 8 Python matchers wired into Claude Code's hook events. They run on every prompt and tool call, fan ~8 atom checks into a single process, and block/warn *before* the action. Always on; the model cannot bypass them.
-- **Skill layer** — one meta-skill (`safety-router-skill`) is read at session start. At each execution phase it routes the agent to the relevant archetype skills (e.g. `detect-prompt-injection` on input, `detect-data-exfiltration` on output). Loaded via **progressive disclosure** — only the skill *descriptions* cost tokens until a skill is actually invoked, so session-start overhead is ~2k tokens, not ~19k.
+- **Skill layer** — one meta-skill (`safety-router-skill`) is the *only* host-registered skill, read at session start. At each execution phase it routes the agent to the relevant archetype docs by telling it to `Read references/archetypes/<name>.md` (e.g. `detect-prompt-injection` on input, `detect-data-exfiltration` on output). The archetypes are **not** independently-invocable skills, so every check necessarily flows **router-first**; only the Router's description costs session-start tokens (~2k, vs ~19k if all 14 were preloaded), and the archetype bodies load only when the Router routes you to `Read` them.
 
-**The structure is three tiers:**
+**The structure is three tiers (a strict hierarchy):**
 
 ```
-safety-router-skill          ×1    meta-skill — routes by execution phase
-└── archetype safety skill   ×14   each bundles 2–11 atoms (e.g. detect-supply-chain-risk)
-       └── atom                    the granular checks living inside an archetype
+safety-router-skill              ×1    the only top-level skill — routes by execution phase
+└── references/archetypes/<n>.md ×14   reference docs the Router tells you to Read
+       └── atom                        the granular checks living inside an archetype
 ```
 
-An **archetype skill** *bundles several atoms* (e.g. `detect-supply-chain-risk` → typosquat · CVE · dependency-confusion · malicious-postinstall · hallucinated-package · …). **Atoms are not standalone skills** — they're the checks *inside* an archetype skill, or, for the deterministic ones, host hooks. In all there are **95 atoms under 19 archetype groupings**: **14 ship as model-invoked skills** the Router routes to; the other **5 are hook-only** (no skill file — their atoms run directly on the always-on hook layer, never through the Router).
+An **archetype** *bundles several atoms* (e.g. `detect-supply-chain-risk` → typosquat · CVE · dependency-confusion · malicious-postinstall · hallucinated-package · …). **Atoms are not standalone skills** — they're the checks *inside* an archetype doc, or, for the deterministic ones, host hooks. In all there are **95 atoms under 19 archetype groupings**: **14 ship as router-routed reference docs** the model `Read`s; the other **5 are hook-only** (no doc — their atoms run directly on the always-on hook layer, never through the Router).
 
 ## 📊 Coverage at a glance
 
@@ -184,7 +185,8 @@ When a network-dependent check can't reach its source, the atom's declared polic
 ```
 install.sh        unified installer / dispatcher (--host claude | codex | both | auto)
 .claude-plugin/   plugin.json + marketplace.json (this repo is its own marketplace)
-skills/           15 SKILL.md  — safety-router-skill + 14 archetype skills   ← shared core
+skills/           safety-router-skill/ — the ONE top-level skill            ← shared core
+                    └ SKILL.md + references/archetypes/×14 + references/atoms-catalog.md
 hooks/            hooks.json   + scripts/ (8 matchers + lib_common)           ← shared core
 helpers/          cache_snapshot.py (offline CVE cache) + health_status.py (banner)
 atoms.json        machine-readable atom metadata (id / phase / enforcement_mode / …)
