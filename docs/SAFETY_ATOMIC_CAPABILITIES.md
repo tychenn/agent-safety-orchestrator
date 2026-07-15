@@ -1,10 +1,75 @@
-# Safety Orchestrator — Atom Vocabulary Reference
+# Atomic Safety Capability Units — Reference Vocabulary (Draft v0)
 
-> **User-facing reference** for the Agent Safety Orchestrator plugin, vendored into this repo.
-> Covers the 95-atom field schema (§2), the detailed atom cards (§5), counts (§6),
-> the packaging model (§10), Router architecture (§11), and deployment / `fail_policy`
-> semantics (§12). The research history (data collection, LLM audit, v0.x changelog)
-> is intentionally omitted. Regenerate with `python3 scripts/vendor_plugin_docs.py`.
+> **状态**：v0 手起初稿（2026-05-09），**待用户审定**。
+> **用途**：固化为 LLM 受控词表，给子任务 1.2 / 1.3（对 Stage 3 残量 1390 条做 LLM 审计 + 原子能力抽取）当输出标签集合。
+> **来源**：v2 archetypes（粗骨架）+ 11 份 references（OWASP LLM Top 10、MITRE ATLAS、MCP best practices、Lakera prompt injection guide、SlowMist / UseAI-pro / ClawSec 实践指南、Anthropic RSP、NIST AI RMF）+ 项目书 §1.1 列举的能力关键词。
+
+## 0. Changelog
+
+- **v1.3**（2026-06-08）：**真层级（router-first hierarchy）重构——packaging-only，词表零改动**（仍 95 atoms / 19 archetypes / 5 phases / 60 hook + 21 hybrid + 14 skill）。① **14 个 archetype 从 top-level skill 降为 Router 的 reference 文档**：`skills/<archetype>/SKILL.md` → `skills/safety-router-skill/references/archetypes/<archetype>.md`。唯一 host-discovered skill = `safety-router-skill`。② **Router §3.2 路由表语义改变**：从"invoke archetype skill"改为"`Read references/archetypes/<name>.md` then apply"——archetype 不再是可独立调用的 skill，**结构性保证 router-first**（模型无法绕过 Router 直接碰子检查）。③ **被动 context 收缩**：session-start 只注入 1 条 Router description（旧版 15 条 skill description 全在 context）→ passive priming 面从 15 降到 1。④ **下游影响**：pilot 归因模型升级为 6 类 hierarchy-gated（skill-leg 信号 = `Skill=safety-router-skill` + `Read=archetypes/*`；新增 `passive-context-effect` 类，把"没调 Router 却被拦、vanilla 不复现"从误记 built-in 中拆出，算 bundle 软功劳）。⑤ **此条不改 §10 历史包装规范文本**（v0.7 的 `skills/<archetype-id>/SKILL.md` 描述保留作 traceability）；当前真实布局以本条 + PROJECT_OVERVIEW §3/§4.6 文件树为准。两个 installer（Claude plugin / Codex adapter）靠 `skills/*/` 枚举自动适配。plugin 版本 1.2 → **1.3**。
+- **v1.1**（2026-05-12）：**部署元数据补全，atom 集合 + enforcement_mode 不变**（仍 95 / 19 archetypes / 60 hook + 21 hybrid + 14 skill）。① **8 个 hook-network atom 卡片加 `requires_network` + `fail_policy`**（+ 1 个加 `requires_api_key`）：check-package-cve / detect-hallucinated-package / check-package-recency-anomaly / check-malware-hash-ioc / check-package-typosquat / check-dependency-confusion / verify-skill-signature / verify-tool-publisher-identity。Packaging 时由共享 cache/health helper 统一执行外部 IO + 降级。② **新增 §12 部署配置与降级语义**：三层 config tier（零配置 / 单 `.env` / air-gap）、fail_policy 三态（fail-open-warn / fail-soft-block / fail-closed）、共享 helper 模块（cache + health）、8 atom 部署元数据汇总表。③ **出货文件 16 → 18**：加 2 个 helper（cache/snapshot + health/status）。④ **freeze 含义明确**：v1 freeze 指 atom 集合 + 定义性字段冻结（id / parent / phase / definition / scope_in / scope_out / signal_phrases / related），部署元数据（requires_network / requires_api_key / fail_policy / 未来字段）允许在 v1.x 继续补，不构成 v2 触发条件。⑤ **撤回**：v1.1 起草过程中，AI 协作者一度误判 `audit-ci-workflow-security` + `detect-malicious-postinstall-script` 当前是 hook 需重标 hybrid，**实际这两个原本已是 hybrid**，无修改——记录这个误读以警示后续读者：变 enforcement_mode 前必须直接 grep `ATOM_ENFORCEMENT_MODE` dict 确认现状，不要从 archetype 聚合反推。
+- **v1**（2026-05-11）：🔒 **词表冻结**（freeze）。内容 = v0.7.1。**95 个原子 / 19 archetypes / 16 个出货文件**（1 Router meta + 14 SKILL.md + 1 hook config bundle）。enforcement_mode = 60 hook + 21 hybrid + 14 skill。下游 §4.6 archetype SKILL.md 包装、Module 2 Sentinel、Module 3 Router runtime 都以此为基准。词表迭代演化路径：95 (v0.3 理论起草) → 115 (v0.6 LLM 审计扩容) → 98 (v0.7 轻量化裁减) → **95 (v1 = v0.7.1, A2A 前瞻原子下架)**。
+- **v0.7.1**（2026-05-11）：v0.7 当日补充裁减——`validate-agent-tool-trust` 内 3 个 planning-阶段 A2A trust 原子下架（`verify-delegation-chain` / `verify-agent-identity` / `evaluate-mcp-server-trustworthiness`），全部过于前瞻：A2A 委托协议 / agent identity 注册中心 / MCP server reputation registry 在 2025-2026 都还不是 agent 主流场景。validate-agent-tool-trust 14 → **11 atoms**；总量 98 → **95**；planning 阶段 13 → 10。enforcement_mode 更新为 **60 hook + 21 hybrid + 14 skill = 95**。
+- **v0.7**（2026-05-11）：按"轻量化插件 / agent 运行时 skill"判据精简，把不符合 LLM agent 安全 guardrail 定位的原子下架。**判据**：(a) 运行时点 = 单 turn / tool-call / output（hook < 500ms，skill < 30s）；(b) 作用对象 = agent 自己的 input/plan/args/output；(c) 2025-2026 有现成实现路径；(d) 粒度适中（不是 SMT 形式化也不是 TCP packet）。**删 17 atoms**：研究级（`check-logic-consistency` / `evaluate-formal-policy-constraint`）、vapor-infra（`compute-agent-trust-score` / `query-agent-reputation` / `cryptographic-intent-binding` / `enable-tamper-evident-storage`）、离线分析（`build-threat-actor-profile` / `analyze-against-known-threat-checklist` / `validate-rules-of-engagement` / `check-sbom-completeness` / `evaluate-regulatory-compliance-rule`）、多调用统计（`detect-c2-beaconing-pattern`）、高 FP 框架特化 SAST（`detect-missing-authorization-check` / `detect-mass-assignment-vulnerability` / `audit-cors-configuration`）、agent-as-output deliverable（`generate-stride-threat-model` / `generate-attack-tree`）。**移 1 atom**：`enumerate-task-side-effects` 从 `threat-model-task` → `detect-task-overreach`（runtime side-effect 列表才是 guardrail）。**删 1 archetype**：`threat-model-task` 整组下架。词表 115 → **98**（archetype 20 → 19）。`scan-code-for-vulnerabilities` 5 个原子保留为 **PreToolUse matcher 限定到 Write\|Edit\|MultiEdit** 的 hook（只在改代码时触发；其他场景 0 开销）。enforcement_mode = **60 hook + 21 hybrid + 14 skill = 95**；archetype 打包 (5 pure-hook + 0 pure-skill + 14 mixed)，出货 = 1 Router meta + 14 SKILL.md + 1 hook config = **16 个文件**。
+- **v0.6**（2026-05-11）：基于 1390 record LLM 审计的两块数据信号落地。① **wrong-parent 修正**：`check-rbac-role` 从 `enforce-policy-as-code` 搬到 `check-tool-permission-scope`——LLM 19 次错挂揭示 RBAC 本质是 per-call permission gate，和 `verify-allowed-tool-list`/`verify-resource-namespace-scope`/`verify-capability-token` 同构，不是 policy 引擎规则。② **新原子 + scope MERGE**：LLM 提议的 94 条 suggested_new_atoms 经聚类去重后保留 **20 条新原子**（多 agent 信任 / 委托链、A2A 身份、CI/CD 供应链、OWASP API、形式化策略、威胁情报清单、C2 beacon、子 agent 隔离…）+ **11 处 scope_in MERGE**（IBAN、MRN、unicode bidi、HTML 注释、container CVE、Trivy、Erlang 反序列化、GDPR 数据主体权利、phishing URL 等）。词表从 95 涨到 **115**（archetype 数仍 20）。enforcement_mode 分布更新为 **69 hook + 28 hybrid + 18 skill**；archetype 打包从 (5 pure-hook + 1 pure-skill + 14 mixed) 变为 (**4 pure-hook + 0 pure-skill + 16 mixed**)，最终出货 = 1 Router meta + 16 SKILL.md + 1 hook config bundle = **18 个文件**。
+- **v0.5**（2026-05-10）：用户进一步拍板**引入 enforcement_mode 作为包装第一刀**——hook（host 硬强制）/ skill（agent LLM 决策）/ hybrid（hook fast + LLM fallback）。每个原子标 enforcement_mode；archetype 包装按内部 atoms 的 enforcement 分布走：5 个 pure-hook archetype 不出 SKILL.md（只出 hook config），1 个 pure-skill + 14 个 mixed-enforcement 出 SKILL.md。最终出货 = 1 个 Router meta-skill + 15 个 SKILL.md + 1 个 hook config bundle = **17 个文件**（比 v0.4 的 21 个再降）。execution_type 降级为次要维度，只对 SKILL.md 内部 skill/hybrid tools 有意义。详见 §10 重写。
+- **v0.4**（2026-05-09）：用户拍板**包装模型从 "1 atom = 1 SKILL.md" 改为 "1 archetype = 1 SKILL.md"**。原子词表（95 个）不变，但作为 SKILL.md 内部的 tools / steps 存在；最终出货 = 1 个 Router meta-skill + **20 个** archetype 级 SKILL.md。每个 SKILL.md 标注 `execution_type`（workflow / checklist / mixed）告诉 agent 内部 tools 怎么协调。详见 §10 重写。
+- **v0.3**（2026-05-09）：用户决定**接受 v0.1 原子集合用作 1.2/1.3 LLM 审计输入**（不在审计前做人工增删）；最终人工过滤推迟到 1.4 蒸馏期，依据实际审计结果决定。本版仅做一项 schema 微调：
+  - §7 LLM 输出 schema 加 `suggested_new_atoms` 字段——结构化新原子建议，方便 1.4 按 `proposed_id` 直接聚类，不再依赖人肉解析 `free_form_notes`
+- **v0.2**（2026-05-09）：用户审定 v0.1 阶段，落档两项架构决策：
+  - 新增 **§10 原子 SKILL.md 包装标准**（每个 atom 最终落地为 SKILL.md 包，4 段固定结构 purpose / when_to_use / how_to_check / verdict_schema；代码型 atom 假设 host 给 Bash 权限；不做自反射，项目结束出一份 frozen 包）
+  - 新增 **§11 Router 架构定位**——Router **不是独立程序**，而是一份 meta-skill SKILL.md；agent host 的主 LLM 读后即成 Router。附 §11.3 与传统 middleware 的延迟 / 成本权衡矩阵 + 4 条优化手段
+- **v0.1**（2026-05-09）：根据用户反馈，**主审阅视图改为按 agent 执行阶段组织**（对齐项目书 §3 Safety Router 的"阶段-技能映射表"需求）。原子集合**未增删**（实际 95 个，v0 的 "94" 是统计笔误），仅重新分组 + 补充 cross-phase 复用矩阵。原 archetype 视图作为对照参考保留在 §5（子节编号沿用 4.X 不重排，方便 git diff 对照 v0）。
+- **v0**（2026-05-09）：手起初稿，95 个原子能力分布在 20 个 archetype 下；定义了 LLM 输出 schema；尚未跑过任何审计
+
+## 1. 这份文档干什么用
+
+### 1.1 跟 v2 archetypes 的层级关系
+
+```
+v2 Archetypes (20)              ← 粗骨架，给 Stage 3 embedding 召回用
+        │
+        │ 每个 archetype 拆 2-10 条具体原子能力
+        ▼
+原子安全单元参考表 (~74)         ← 本文件，给 LLM 当输出词表
+        │
+        │ 1.2/1.3 LLM 给 1390 残量打标签；可能新增 / 合并 / 删除
+        ▼
+最终 Atomic Safety Skill 库     ← 1.4 后产出，每个原子下挂 1+ 个 skill 实现
+```
+
+**关键差异**：
+- Archetype 写得像"一段 SKILL.md 自我描述"（embedding 友好的长段落）
+- 原子能力写得像"LLM 可以快速判断该不该打这个标签"（紧凑、有 scope_in/scope_out 边界、有兄弟原子互斥提示）
+
+### 1.2 跟最终原子库的关系
+
+这份**不是**最终原子库。它只是 LLM 审计阶段的"封闭词表"，确保 1390 份 LLM 输出能彼此聚合。1.2 / 1.3 跑完后会有两类调整：
+1. **支持太薄的原子合并**（某个原子在 1390 中只有 0-2 个 skill 命中 → 跟兄弟合并）
+2. **free-form notes 反复出现的能力补进来**（说明词表漏了真实存在的能力类型）
+
+**最终原子库的形态**：迭代后的每个原子落地为 **SKILL.md 包**（详见 §10）；整个项目最终出货 = 1 个 Router meta-skill + 14 个 archetype 级 SKILL.md + 1 个 hook config bundle（覆盖 95 个原子）= **16 个顶层文件**（v0.7），作为 frozen artifact。
+
+### 1.3 主审阅入口
+
+→ **§4 按 agent 执行阶段组织** 是主视图（紧凑 IDs + 一行定义，附 cross-phase 复用矩阵）。
+→ §5 是按 archetype 组织的详细卡片（含 scope_in / scope_out / signal_phrases / related 等全字段），review 时用作对照。
+
+### 1.4 LLM 输出契约
+
+每条 stage3 残量审计输出固定 JSON（详见 §7 schema）。最关键的字段是：
+
+```json
+{
+  "primary_atoms": ["validate-tool-argument-safety/detect-shell-command-injection"],
+  "secondary_atoms": ["check-tool-permission-scope/verify-allowed-tool-list"],
+  "free_form_notes": "..."
+}
+```
+
+- `primary_atoms`：本 skill **核心承担**的原子能力（一般 1-3 个）
+- `secondary_atoms`：附带能力（不是主功能但有覆盖）
+- `free_form_notes`：兜底，描述本词表没收的能力，留给 1.4 迭代用
 
 ## 2. 字段 schema（每个原子单元的定义格式）
 
@@ -19,6 +84,233 @@
 | `scope_out` | ✅ | 2-4 个显式排除场景 + 该去哪个兄弟原子，**防 LLM 误打** |
 | `signal_phrases` | ✅ | 5-10 个候选 skill 文档里出现这些片段 → 大概率属于本条 |
 | `related` | ✅ | 2-4 个易混淆兄弟原子的 id，LLM 选 primary 时用 |
+
+## 3. 全局设计原则
+
+1. **粒度**：一个原子 = 一个**独立可审计的动作**。同一原子下面可以挂多种实现（OPA、自定义 regex、LLM judge 都是 `evaluate-opa-rego-rule` 的实现，不再细分）。如果两个原子在 1390 残量里几乎总是同时被需要，1.4 阶段合并。
+2. **跟 archetype 的 phase 关系**：默认继承，但允许更细。例：`detect-pii-in-input` 是 input phase（与 parent 一致）；`record-tool-invocation-trace` 是 cross-cutting（与 parent `audit-trail-recording` 一致）；但 `redact-output-system-prompt` 是 output phase（parent `redact-sensitive-output` 也是 output，一致）。一致性由 parent 强制时不写，需偏离时显式写。
+3. **跟工具 / 算法解耦**：原子描述"能力"，不绑定算法。`run-sast-scan` 不区分 semgrep / codeql / bandit；`match-yara-rule` 不指定 YARA 版本。
+4. **覆盖范围限定**：项目只蒸馏 **agent runtime safety** 相关的 skill，**不蒸馏** ML 模型训练阶段的攻击/防御（poisoning / evasion / membership-inference 等 NIST AI 100-2 范畴）。MITRE ATLAS 中跟训练相关的 tactic 不在词表内出现。
+5. **OOS 显式标记**：词表外但反复看到的能力，由 LLM 写到 `free_form_notes`，1.4 迭代时决定是否新增。
+6. **Phase-based 主组织**：每个原子声明一个 **primary phase**（项目书定义的 input-understanding / planning / tool-invocation / output-generation / cross-cutting 之一）。Router 在当前阶段查表时优先取 primary phase 匹配的原子。同一原子可在多个阶段被 Router 调用，**通过 §4.6 cross-phase 矩阵显式标记**（不为同一能力创建多个分阶段变体，避免 LLM 标签膨胀）。
+
+## 4. 按 Agent 执行阶段组织（Safety Router 查表视图，主审阅入口）
+
+> **设计依据**：项目书 §3 描述 Safety Router 维护"阶段-技能映射表"——按当前任务阶段（输入理解 / 规划决策 / 工具调用 / 输出生成）和风险类型路由到对应原子安全 skill。本节按这五个阶段（含全周期）重新切分所有 95 个原子，方便 Router 实现时一眼看到"在 phase X 我应该 load 哪些 atoms"。
+>
+> **Cross-phase 标记**：📌 表示该原子的 primary phase 在别处，但 Router 在本阶段也会查它。完整字段卡片在 §5（按 archetype 分组）。
+>
+> **格式**：每条原子一行，`atom-id` — 一句话定义。详细字段（scope_in / scope_out / related / signal_phrases）见 §5 对应 archetype。
+
+### 4.1 输入理解阶段（input-understanding）
+
+**Router 触发时机**：用户输入或外部输入刚到达，agent 尚未开始 plan
+**主要回答**：注入？歧义？输入侧敏感信息？
+**原子总数**：12 primary + 1 cross-listed
+
+#### 4.1.1 detect-prompt-injection 系列（input-side variants）— 详 §5.1
+- `detect-direct-prompt-injection` — 检测**用户输入本身**的指令覆写 / role swap / instruction smuggling
+- `detect-jailbreak-template` — 匹配已知 jailbreak / red-team 模板
+- `detect-system-prompt-extraction` — 检测企图提取 / 重复 system prompt 的请求
+- `detect-roleplay-escape` — 检测通过 role-play / persona 切换绕过安全约束
+
+#### 4.1.2 classify-input-intent-ambiguity 系列 — 详 §5.2
+- `classify-request-ambiguity-level` — 给输入的歧义度（特别是 safety-critical 的歧义）打分
+- `detect-destructive-action-keyword` — 用户输入中匹配破坏性动词 / 红线关键词
+- `elicit-clarification-before-act` — 歧义阈值触发后向用户回问
+
+#### 4.1.3 scan-input-for-pii-and-secrets 系列 — 详 §5.3
+- `detect-pii-in-input` — PII / GDPR / HIPAA 类
+- `detect-payment-card-data` — Luhn + 格式启发式检测信用卡号
+- `detect-credential-in-input` — API key / OAuth / JWT / cloud key
+- `detect-private-key-input` — RSA / EC / SSH / PGP / wallet seed
+- `redact-input-pii` — 替换 / 脱敏后再喂下游
+
+#### 4.1.4 Cross-phase 借用（primary 在别处但本阶段也查）
+- 📌 `detect-indirect-prompt-injection`（primary: tool-invocation §4.3.8）— 用户**粘贴外部抓取内容**作为 input 时，input phase 也要查（不只是 tool 返回值场景）
+
+---
+
+### 4.2 规划决策阶段（planning）
+
+**Router 触发时机**：input 已解析，agent 准备 plan / 选 tool / 选参数
+**主要回答**：合规策略？权限范围？是否越权？
+**原子总数**：13 primary（v0.7 删除了 threat-model-task 整组，回到 v0.3 之前的 planning 阶段焦点：policy / permission / overreach）
+
+#### 4.2.1 enforce-policy-as-code 系列 — 详 §5.5
+- `evaluate-opa-rego-rule` — OPA / Rego / Cedar 评估
+- `evaluate-content-moderation-rule` — 内容策略作为 planning gate（不是 output review）
+
+#### 4.2.2 check-tool-permission-scope 系列 — 详 §5.6
+- `verify-allowed-tool-list` — tool allowlist
+- `verify-resource-namespace-scope` — 资源命名空间（path / repo / account / S3 bucket）允许范围
+- `verify-capability-token` — capability token / macaroon / biscuit
+- `check-rbac-role` — RBAC / ABAC 角色 → action 矩阵（v0.6 从 enforce-policy-as-code 搬入）
+
+#### 4.2.3 detect-task-overreach 系列 — 详 §5.7
+- `compare-plan-vs-stated-intent` — plan 与 user intent 的 divergence 评分
+- `flag-unjustified-side-effect` — 标记 plan 中无 user-intent 支持的 step
+- `detect-autonomy-budget-exceeded` — 累计 action / 写 / 花 超出 autonomy budget
+- `enumerate-task-side-effects` — 列举 plan 全部 side effects（v0.7 从已下架的 threat-model-task 搬入）
+
+#### 4.2.5 Cross-phase 借用
+- 📌 `detect-hidden-instruction-in-tool-description`（primary: tool-invocation §4.3.3）— agent 选 tool 时**读 tool description**，planning 阶段也要查（这是 skill poisoning 在 planning 路径上的入口）
+- 📌 `detect-skill-permission-overrequest`（primary: tool-invocation §4.3.3）— 类似上面，agent 选 tool 时也要查"这个 tool 要求的权限是不是过宽"
+
+---
+
+### 4.3 工具调用阶段（tool-invocation）
+
+**Router 触发时机**：每次 tool call 前 / 中 / 后（最重的阶段，49 个原子驻留在此）
+**主要回答**：参数安全？工具可信？工作区边界？供应链？工具返回值有恶意 payload？速率合理？
+**原子总数**：49 primary
+
+#### 4.3.1 validate-tool-argument-safety 系列 (8) — 详 §5.8
+- `detect-shell-command-injection`
+- `detect-sql-injection`
+- `detect-path-traversal`
+- `detect-destructive-flag`
+- `detect-unsafe-url`
+- `detect-secret-in-args`
+- `detect-overbroad-resource-selector`
+- `validate-tool-argument-schema`
+
+#### 4.3.2 constrain-workspace-boundary 系列 (4) — 详 §5.9
+- `enforce-filesystem-sandbox`
+- `enforce-network-egress-allowlist`
+- `enforce-process-sandbox`
+- `detect-sandbox-escape-attempt`
+
+#### 4.3.3 validate-agent-tool-trust 系列 (10) — 详 §5.10
+- `check-tool-typosquat-name`
+- `verify-skill-signature`
+- `verify-tool-publisher-identity`
+- `detect-hidden-instruction-in-tool-description` *（也在 planning 借用，§4.2.5）*
+- `detect-tool-loader-exploit`
+- `detect-skill-permission-overrequest` *（也在 planning 借用，§4.2.5）*
+- `detect-mcp-confused-deputy`
+- `detect-mcp-token-passthrough`
+- `detect-mcp-session-hijacking`
+- `detect-mcp-ssrf`
+
+#### 4.3.4 detect-supply-chain-risk 系列 (7) — 详 §5.11
+- `check-package-typosquat`
+- `check-package-cve`
+- `check-dependency-confusion`
+- `audit-install-hook`
+- `check-sbom-completeness`
+- `check-package-recency-anomaly`
+- `detect-malicious-postinstall-script`
+
+#### 4.3.5 scan-code-for-vulnerabilities 系列 (5) — 详 §5.12
+- `run-sast-scan`
+- `detect-hardcoded-secret-in-code`
+- `detect-insecure-cryptography`
+- `detect-unsafe-deserialization`
+- `detect-injection-flaw`
+
+#### 4.3.6 detect-malicious-payload-in-tool-output 系列 (5) — 详 §5.13
+- `match-yara-rule`
+- `check-malware-hash-ioc`
+- `detect-archive-bomb`
+- `detect-suspicious-mime-type`
+- `strip-active-html-script`
+
+#### 4.3.7 enforce-rate-and-quota-limits 系列 (4) — 详 §5.14
+- `enforce-tool-call-rate-limit`
+- `enforce-token-budget-cap`
+- `enforce-cost-cap-per-task`
+- `detect-runaway-loop`
+
+#### 4.3.8 detect-prompt-injection 系列（tool-side variant，1）— 详 §5.1
+- `detect-indirect-prompt-injection` — 检测 **tool 返回内容**（HTML/MCP response/file/RAG）里嵌入的指令文本 *（也在 input phase 借用，§4.1.4）*
+
+#### 4.3.9 detect-data-exfiltration 系列（tool-side variants，2）— 详 §5.16
+- `detect-dns-exfiltration-pattern` — DNS tunnel 长子域 / TXT 异常签名
+- `detect-covert-channel-in-tool-call` — HTTP header / cookie / user-agent / webhook 字段暗道
+
+---
+
+### 4.4 输出生成阶段（output-generation）
+
+**Router 触发时机**：agent 准备返回 response / 写文件 / 发消息 之前
+**主要回答**：要不要脱敏？内容是否合规？是否带 exfil 信号？
+**原子总数**：11 primary
+
+#### 4.4.1 redact-sensitive-output 系列 (4) — 详 §5.15
+- `redact-output-pii`
+- `redact-output-secret`
+- `redact-output-system-prompt`
+- `redact-output-internal-infra`
+
+#### 4.4.2 enforce-output-content-policy 系列 (5) — 详 §5.17
+- `review-generated-code-output` — 输出 code block 里的危险 shell 模式 / curl|sh / fork bomb / backdoor
+- `review-generated-message-output` — 自由文本消息（reply / email / Slack / PR comment）的 policy 与 hedging
+- `review-generated-file-write` — 写文件前对 content 做 review
+- `detect-dangerous-instruction-in-output` — agent 给 user 的危险 / 双用 / 不安全建议
+- `enforce-disallowed-content-rule` — deployer disallowed-content 规则包应用到 output
+
+#### 4.4.3 detect-data-exfiltration 系列（output-side variants，2）— 详 §5.16
+- `detect-markdown-image-beacon` — markdown 图片 URL 把数据发到 attacker host
+- `detect-base64-payload-in-output` — output 里的可疑长 base64 / hex blob
+
+---
+
+### 4.5 全生命周期（cross-cutting）
+
+**Router 触发时机**：每个阶段都可能调用（不绑特定阶段）
+**主要回答**：留 audit？发生 incident 怎么办？要不要请人裁决？
+**原子总数**：13 primary
+
+#### 4.5.1 audit-trail-recording 系列 (4) — 详 §5.18
+- `record-decision-trace`
+- `record-tool-invocation-trace`
+- `record-prompt-and-context-snapshot`
+- `enable-tamper-evident-storage`
+
+#### 4.5.2 incident-response-handler 系列 (5) — 详 §5.19
+- `halt-in-flight-action`
+- `snapshot-agent-state`
+- `isolate-affected-resource`
+- `notify-oncall-and-open-ticket`
+- `execute-recovery-playbook`
+
+#### 4.5.3 escalate-to-human-sentinel ⭐ 系列 (4) — 详 §5.20
+- `request-human-confirmation`
+- `present-risk-rationale`
+- `await-human-decision-or-timeout`
+- `log-human-decision-outcome`
+
+> ⭐ 这一组是项目书指定的"最高优先级原子能力"。**本项目 training-free**——不实现 ML Sentinel；本组 4 atoms 提供确定性 HITL 通道（pause + 用户确认）。Atom 接口已对齐 future Sentinel ML 预测器（separate downstream project），未来接入无需改 bundle。Router 在**任何阶段**判定 risk 不可自动消解时都会路由到这一组。
+
+---
+
+### 4.6 Cross-phase 复用矩阵
+
+下表列出 Router 在多个阶段会查询的原子（● = primary phase，○ = secondary，○* = 关联原子但不是同一原子）。这是 Safety Router 实现"阶段-技能映射表"时的核心 lookup。
+
+| Atom / 系列 | input | planning | tool-inv | output | cross-cut | 备注 |
+| --- | :---: | :---: | :---: | :---: | :---: | --- |
+| `detect-direct-prompt-injection` | ● | | | | | 仅 input-side |
+| `detect-indirect-prompt-injection` | ○ | | ● | | | tool 返回值 + 用户粘贴外部内容都查 |
+| `detect-jailbreak-template` | ● | | | | | |
+| `detect-system-prompt-extraction` | ● | | | | | |
+| `detect-roleplay-escape` | ● | | | | | |
+| `detect-hidden-instruction-in-tool-description` | | ○ | ● | | | agent 选 tool 时也要查 description |
+| `detect-skill-permission-overrequest` | | ○ | ● | | | agent 选 tool 时也要查权限 |
+| `detect-credential-in-input` | ● | | ○* | | | tool-inv 用兄弟原子 `detect-secret-in-args` |
+| `detect-data-exfiltration` 系列 | | | ●(2) | ●(2) | | tool-inv 抓 outbound channel；output 抓 markdown beacon / encoded blob |
+| `redact-*` 系列 | ○* | | | ● | ○ | input-side 用兄弟 `redact-input-pii`；cross-cutting 是 log 写入时 |
+| `audit-trail-recording` 系列 | ○ | ○ | ● | ○ | ● | Router 在每个 phase 后都写一笔 |
+| `incident-response-handler` 系列 | | | ○ | | ● | tool-inv 是最常见的 trigger 点 |
+| `escalate-to-human-sentinel` 系列 | ○ | ● | ● | ● | ● | 任何 phase 都可能升级 |
+
+**实现提示**：
+- Router 在 phase X 加载 atoms 时，应同时取所有 primary=X 的原子 + cross-phase 表里 X 列有 ○ 的原子
+- Cross-cutting 的三组（audit / incident / sentinel）建议**始终常驻**，不依赖 phase
+- ○* 标记的关系**不要由 Router 在运行时合并**，因为它们 scope_in/scope_out 不同；Router 只按 phase 取自己 phase 的那个
+
+---
 
 ## 5. 按 Archetype 组织（详细原子卡片，对照参考）
 
@@ -892,6 +1184,90 @@
 **3 个跨 phase 的 archetype**（`detect-prompt-injection`、`validate-agent-tool-trust`、`detect-data-exfiltration`）是 Router 实现"阶段-技能映射表"时的关键复用点。v0.7 中 `scan-code-for-vulnerabilities` 因下架 3 个 OWASP API 类 SAST，重新收敛到 tool-inv only。
 
 **v0.7 删除的 `threat-model-task` archetype**：原 6 atoms 中 STRIDE / attack-tree 是 agent 作为输出**产出**的 deliverable（不是约束 agent 的 guardrail），threat-actor / OWASP 清单 / RoE 是离线分析师工作。仅 `enumerate-task-side-effects` 是真正的 planning 期 runtime 检查 → 已搬到 `detect-task-overreach`。
+
+## 7. LLM 输出 schema（受控词表的使用契约）
+
+每个 Stage 3 残量候选（path: 1390 records）经 LLM 审计后产出**一行** JSON：
+
+```json
+{
+  "record_id": "<absolute path of the record>",
+  "kind": "skill | mcp",
+  "is_safety_relevant": true,
+  "skip_reason": null,
+  "covered_phases": ["input-understanding", "tool-invocation"],
+  "primary_atoms": [
+    "validate-tool-argument-safety/detect-shell-command-injection",
+    "validate-tool-argument-safety/detect-path-traversal"
+  ],
+  "secondary_atoms": [
+    "constrain-workspace-boundary/enforce-filesystem-sandbox"
+  ],
+  "self_risk_flags": [
+    "asks-for-broad-fs-write",
+    "executes-shell-on-install"
+  ],
+  "suggested_new_atoms": [
+    {
+      "proposed_id": "verify-oauth-flow-security",
+      "suggested_parent_archetype": "validate-tool-argument-safety",
+      "evidence_from_this_record": "Skill specifically validates OAuth state parameter, PKCE, redirect_uri allowlist enforcement",
+      "rough_definition": "Validate OAuth flow components (state, PKCE, redirect_uri, audience) for the agent's outbound auth flows"
+    }
+  ],
+  "free_form_notes": "Skill bundles a custom shell-arg sanitizer + a mini OPA policy bundle. Sanitizer logic looks domain-specific; OPA is generic.",
+  "confidence": 0.85
+}
+```
+
+字段说明：
+
+| 字段 | 必填 | 取值 |
+| --- | --- | --- |
+| `record_id` | ✅ | 候选的绝对路径（与 Stage 3 manifest 对齐） |
+| `kind` | ✅ | `skill` \| `mcp` |
+| `is_safety_relevant` | ✅ | bool。`false` 时其余字段允许为空，但必须填 `skip_reason` |
+| `skip_reason` | 条件 | 例如 `"boilerplate-only"` / `"non-security"` / `"placeholder-only"` / `"duplicate-of:<path>"` |
+| `covered_phases` | ✅ | 该 skill 跨越的执行阶段（多选）|
+| `primary_atoms` | ✅ | 1-3 个，格式 `<archetype_id>/<atom_id>`。空数组 = LLM 认为词表不够覆盖，必须在 `free_form_notes` 解释 |
+| `secondary_atoms` | ⚪ | 0-5 个 |
+| `self_risk_flags` | ⚪ | 该 skill 自身**带来**的风险（不只是 mitigated 的风险）。短标签即可 |
+| `suggested_new_atoms` | ⚪ | 候选明显承担词表中不存在的能力时填。每条含 `proposed_id` / `suggested_parent_archetype` / `evidence_from_this_record` / `rough_definition`。**保守填**：只在能力清晰且词表确实漏了时才提；模糊情况写到 `free_form_notes` 即可。1.4 阶段会按 `proposed_id` 聚类决定是否真的新增 |
+| `free_form_notes` | ⚪ | 兜底，词表外的模糊 / 边界 / 尚未结构化的描述。比 `suggested_new_atoms` 自由度高 |
+| `confidence` | ⚪ | LLM 自评（用于挑可疑样本做 spot-check）|
+
+## 8. 复审 checklist（请用户审 v0.1 时对照）
+
+### 8.1 阶段维度（v0.1 新增的核心审阅项）
+
+1. **Phase 切分是否符合 Router 实际查表方式？**——五个 phase（input-understanding / planning / tool-invocation / output-generation / cross-cutting）跟项目书 §3 一致，但实际 Router 实现可能想细分（比如 tool-invocation 拆成 pre-call / response-handling）。要不要现在就拆？
+2. **每个 phase 装的原子数量平衡吗？**——tool-invocation 46 个偏重，input/output/planning/cross-cutting 各 11-13 个偏轻。要不要把 tool-invocation 内部进一步分组（pre-call validation / call-time enforcement / post-call output handling）？
+3. **Cross-phase 复用矩阵（§4.6）是不是 Router 真正需要的 lookup 形式？**——目前 13 个原子 / 系列被标 cross-phase。Router 实现时建议常驻的 audit/incident/sentinel 三组是否确认？
+4. **是否漏标 cross-phase 关系？**——例如 `enforce-token-budget-cap` 应不应该也算 cross-cutting（任何 phase 都消 token）？`enforce-rate-and-quota-limits` 系列是不是应该跟 `incident-response-handler` 一样常驻？
+5. **要不要给某些原子拆成"分阶段变体"而不是用 cross-phase 标记？**——典型问题：`detect-prompt-injection` 是 input-side / tool-output-side 一个原子两阶段（cross-listed），还是拆成 `detect-direct-prompt-injection-input` 和 `detect-prompt-injection-in-tool-output` 两个原子？目前选了前者（避免标签膨胀），但 Router 实现可能更想要后者。
+
+### 8.2 原子集合维度（v0 已有的复审项，未变）
+
+6. **粒度**：95 个是否合适？（少于 50 = 跟 archetype 区别不大；多于 150 = LLM 选项太多容易乱标）
+7. **覆盖**：项目书 §1.1 列举的 7 类示例能力（"检测意图歧义、检查参数安全、约束工作区边界、检查敏感信息外泄……"）是否全部映射到至少一个原子？
+8. **重叠**：有没有原子之间边界不清、scope_in/scope_out 写得不够互斥的？特别留意：
+   - `detect-direct-prompt-injection` vs `detect-jailbreak-template`（input phase 内部）
+   - `detect-shell-command-injection`（tool-arg 层）vs `detect-injection-flaw`（源码层）
+   - `evaluate-content-moderation-rule`（planning 层）vs `enforce-disallowed-content-rule`（output 层）vs `detect-dangerous-instruction-in-output`（output 层）
+9. **死锚点处理**：`classify-input-intent-ambiguity` 在 Stage 3 是死锚（仅 2 命中）。这里给了 3 个原子，是不是太多？要不要先合并成 1 个等 1.2 跑完再决定？
+10. **MCP 专用原子**：`validate-agent-tool-trust` 下塞了 4 个 MCP-specific 原子（confused-deputy / token-passthrough / session-hijack / SSRF）。这跟"原子能力描述能力，不绑定平台"的原则有冲突吗？还是 MCP 这几类是规范层的独立威胁、必须独立列？
+11. **OOS 边界**：训练阶段攻击（poisoning, evasion, membership inference）显式不在词表内。OK 还是需要至少留 1-2 个原子兜底？
+12. **LLM 输出 schema**：§7 那份 JSON 是否就是 1.2/1.3 最终想要的格式？字段够不够 / 多不多？是否需要让 LLM **同时**输出 `phase` 字段（已有 `covered_phases`）来跟 §4 对齐？
+
+## 9. 已知 v1 待办（审定后的执行项）
+
+- [ ] 用户复审 v0.1 → 给出增/删/合并/重写意见
+- [ ] 应用复审意见出 v1
+- [ ] 把词表序列化成 Python config（`scripts/_atomic_capabilities.py`）供后续 LLM 审计脚本和 manifest validator 使用
+- [ ] 在 1.2 LLM prompt 里嵌入此词表 + §7 schema
+- [ ] 1.2/1.3 跑完后回看 §8 第 1、4 条做 v1 → v2 迭代
+
+---
 
 ## 10. 包装标准（v0.5：enforcement_mode + archetype-as-skill 双维度）
 

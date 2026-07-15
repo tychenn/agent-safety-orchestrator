@@ -1,18 +1,26 @@
-# Python bytecode
-__pycache__/
-*.py[cod]
-
-# Local secrets / config (ship .env.example, never .env)
+# Secrets — never commit
 .env
+.env.local
+*.key
+*.pem
 
-# Rendered hook config from manual install.sh (machine-specific absolute paths)
-hooks/settings.json.rendered
-settings.json.rendered
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
 
-# Runtime audit / state dirs
-.safety-orch/
-.audit-*/
-
-# OS / editor cruft
-.DS_Store
+# IDE / editor
+.vscode/
+.idea/
+.claude/settings.local.json
 *.swp
+.DS_Store
+
+# Re-creatable project caches
+# Zhipu embedding cache (~64MB)
+data/cache/
+# Per-record LLM audit cache
+reports/llm_audit_*_cache/
