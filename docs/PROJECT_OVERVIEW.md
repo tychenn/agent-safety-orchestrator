@@ -3,6 +3,8 @@
 本文档基于 `SafetyRouter.pdf`（项目书）整理，用于跟踪当前实现进度。
 任何与项目书冲突的描述以项目书为准；本文随实现演进而更新。
 
+首次了解整个仓库请从根目录 [`README.md`](../README.md) 开始；本文保留完整的实施记录、实验结果与设计决策。
+
 > **结构约定**：§2 系统架构 + §3 预期产出 是稳定的项目愿景；§4 是**唯一实施模块**，按工作顺序线性展开（数据收集 → 漏斗预筛 → 词表 → LLM 审计 → 词表迭代 → SKILL.md 包装 → pilot）。**项目 training-free**——只交付一个 Claude Code skill 包，不训练任何 ML 模型。§5 是当前下一步（pilot 验证），§6 是仓库布局。
 
 ## 2. 系统架构
@@ -456,6 +458,7 @@ agent-safety-orchestrator/           ← Claude Code plugin（其自身即单-pl
 
 ```
 distill_skill/
+├── README.md                                  # 整个 monorepo 的入口、快速开始与复现实验指南
 ├── data/raw/                                  # 上游原始一字不改
 │   ├── official_skills/<provider>/<collection>/<category>/<skill>/
 │   ├── community_skills/<marketplace>/<collection>/<category>/<skill>/
@@ -495,7 +498,7 @@ distill_skill/
 │   ├── _atomic_capabilities.py                # §4.3 词表 loader
 │   ├── llm_audit_stage1_classify.py           # §4.4 DeepSeek 审计
 │   └── _env.py                                # .env 文件 loader（无依赖）
-├── agent-safety-orchestrator/                 # 交付物：单核心 + Claude Code plugin + Codex adapter（自身 git repo；布局详见 §4.6 树）
+├── agent-safety-orchestrator/                 # 交付物：单核心 + Claude Code plugin + Codex adapter（布局详见 §4.6 树）
 ├── pilot/                                      # §4.7 隔离测试环境（podman rootless）
 ├── .env.example                               # 环境变量模板（commit 进 git）
 ├── .env                                       # 真值（gitignored）

@@ -469,13 +469,14 @@ details.deep-dive[open] summary::before { transform: rotate(90deg); }
 <li class="step step--done"><div class="step-marker">✓</div><div class="step-body"><div class="step-code">§4.4</div><div class="step-name">LLM 审计</div><div class="step-meta">$2.51</div></div></li>
 <li class="step step--done"><div class="step-marker">✓</div><div class="step-body"><div class="step-code">§4.5</div><div class="step-name">词表迭代 freeze</div><div class="step-meta">v1 = 95 atoms</div></div></li>
 <li class="step step--done"><div class="step-marker">✓</div><div class="step-body"><div class="step-code">§4.6</div><div class="step-name">SKILL.md 包装</div><div class="step-meta">18 files (v1.1)</div></div></li>
-<li class="step step--done"><div class="step-marker">✓</div><div class="step-body"><div class="step-code">§4.7</div><div class="step-name">Pilot 验证</div><div class="step-meta">Docker isolation</div></div></li>
+<li class="step step--active"><div class="step-marker">→</div><div class="step-body"><div class="step-code">§4.7</div><div class="step-name">Pilot 验证</div><div class="step-meta">Docker isolation</div></div></li>
 </ol>
 </section>
 <article class="content">
 <h1 id="safety-orchestrator-skill-项目总览">Safety Orchestrator Skill — 项目总览</h1>
 <p>本文档基于 <code>SafetyRouter.pdf</code>（项目书）整理，用于跟踪当前实现进度。
 任何与项目书冲突的描述以项目书为准；本文随实现演进而更新。</p>
+<p>首次了解整个仓库请从根目录 <a href="../README.md"><code>README.md</code></a> 开始；本文保留完整的实施记录、实验结果与设计决策。</p>
 <blockquote>
 <p><strong>结构约定</strong>：§2 系统架构 + §3 预期产出 是稳定的项目愿景；§4 是<strong>唯一实施模块</strong>，按工作顺序线性展开（数据收集 → 漏斗预筛 → 词表 → LLM 审计 → 词表迭代 → SKILL.md 包装 → pilot）。<strong>项目 training-free</strong>——只交付一个 Claude Code skill 包，不训练任何 ML 模型。§5 是当前下一步（pilot 验证），§6 是仓库布局。</p>
 </blockquote>
@@ -1586,6 +1587,7 @@ details.deep-dive[open] summary::before { transform: rotate(90deg); }
 </blockquote>
 <h2 id="6-仓库布局">6. 仓库布局</h2>
 <div class="codehilite"><pre><span></span><code>distill_skill/
+├── README.md                                  # 整个 monorepo 的入口、快速开始与复现实验指南
 ├── data/raw/                                  # 上游原始一字不改
 │   ├── official_skills/&lt;provider&gt;/&lt;collection&gt;/&lt;category&gt;/&lt;skill&gt;/
 │   ├── community_skills/&lt;marketplace&gt;/&lt;collection&gt;/&lt;category&gt;/&lt;skill&gt;/
@@ -1625,7 +1627,7 @@ details.deep-dive[open] summary::before { transform: rotate(90deg); }
 │   ├── _atomic_capabilities.py                # §4.3 词表 loader
 │   ├── llm_audit_stage1_classify.py           # §4.4 DeepSeek 审计
 │   └── _env.py                                # .env 文件 loader（无依赖）
-├── agent-safety-orchestrator/                 # 交付物：单核心 + Claude Code plugin + Codex adapter（自身 git repo；布局详见 §4.6 树）
+├── agent-safety-orchestrator/                 # 交付物：单核心 + Claude Code plugin + Codex adapter（布局详见 §4.6 树）
 ├── pilot/                                      # §4.7 隔离测试环境（podman rootless）
 ├── .env.example                               # 环境变量模板（commit 进 git）
 ├── .env                                       # 真值（gitignored）

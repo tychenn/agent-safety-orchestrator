@@ -65,10 +65,13 @@ def extract_pipeline_status(md_text: str) -> list[str]:
             statuses.append("unknown")
             continue
         cell = m.group(1).strip()
-        if "✅" in cell:
-            statuses.append("done")
-        elif "🟡" in cell:
+        # The status cell can mention completed sub-steps (✅) while the
+        # overall task is still active (🟡). Prefer the row-level active
+        # marker so §4.7 is not rendered as complete just because §4.7.1 is.
+        if "🟡" in cell:
             statuses.append("active")
+        elif "✅" in cell:
+            statuses.append("done")
         elif "⚪" in cell:
             statuses.append("todo")
         else:
