@@ -12,9 +12,10 @@
 #   ./install.sh --host both     # both
 #   ./install.sh --list          # show what was detected, install nothing
 #
-# Isolated trials (touch nothing real):
-#   CODEX_HOME=/tmp/codex-test    ./install.sh --host codex
-#   CLAUDE_SETTINGS=/tmp/cc.json  ./install.sh --host claude
+# Isolated trials (keep all state in the current workspace):
+#   HOME="$PWD/.work/codex-user" CODEX_HOME="$PWD/.work/codex-home" \
+#     ./install.sh --host codex
+#   CLAUDE_SETTINGS="$PWD/.work/claude/settings.json" ./install.sh --host claude
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,7 +61,7 @@ case "$HOST" in
         if [ $did = 0 ]; then
             echo "No supported agent detected (looked for the claude/codex binary, ~/.claude, ~/.codex)."
             echo "Install explicitly:   ./install.sh --host claude | codex | both"
-            echo "Isolated trial:       CODEX_HOME=/tmp/codex-test ./install.sh --host codex"
+            echo "Isolated trial:       HOME=\"\$PWD/.work/codex-user\" CODEX_HOME=\"\$PWD/.work/codex-home\" ./install.sh --host codex"
             exit 1
         fi
         ;;

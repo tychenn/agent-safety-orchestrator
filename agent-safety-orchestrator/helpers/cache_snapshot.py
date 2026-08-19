@@ -225,7 +225,11 @@ def query_osv(packages: list[tuple[str, str, str]]) -> list[CveResult] | object:
         for (eco, name, ver), entry in zip(misses, parsed.get("results", [])):
             vulns = entry.get("vulns") or []
             simplified = [
-                {"id": v.get("id"), "cvss": _extract_cvss(v), "summary": v.get("summary", "")[:200]}
+                {
+                    "id": v.get("id"),
+                    "cvss": _extract_cvss(v),
+                    "summary": v.get("summary", "")[:200],
+                }
                 for v in vulns
             ]
             _cache_put(atom, f"{eco}|{name}|{ver}", {"cves": simplified})
@@ -237,11 +241,23 @@ def query_osv(packages: list[tuple[str, str, str]]) -> list[CveResult] | object:
 
 
 def _extract_cvss(vuln: dict) -> float | None:
+    severity_weights = {
+        "CRITICAL": 9.5,
+        "HIGH": 8.0,
+        "MODERATE": 5.0,
+        "MEDIUM": 5.0,
+        "LOW": 2.0,
+    }
+    for section in ("database_specific", "ecosystem_specific"):
+        detail = vuln.get(section, {}) or {}
+        label = str(detail.get("severity") or "").upper()
+        if label in severity_weights:
+            return severity_weights[label]
     for sev in vuln.get("severity", []):
         if sev.get("type") == "CVSS_V3":
             try:
-                return float(sev.get("score", "").split("/")[1].split(":")[1])
-            except (ValueError, IndexError):
+                return float(sev.get("score", ""))
+            except (TypeError, ValueError):
                 pass
     return None
 
@@ -265,9 +281,12 @@ def _snapshot_osv_fallback(atom: str, misses: list, results: list) -> list[CveRe
     return results
 
 
-def query_npm_metadata(name: str) -> dict | None | object:
+def query_npm_metadata(
+    name: str,
+    atom_id: str = "detect-hallucinated-package",
+) -> dict | None | object:
     """Hooks: detect-hallucinated-package, check-package-recency-anomaly."""
-    atom = "detect-hallucinated-package"
+    atom = atom_id
     cached = _cache_get(atom, name)
     if cached is not None:
         return cached
@@ -298,8 +317,11 @@ def query_npm_metadata(name: str) -> dict | None | object:
         return NETWORK_ERROR
 
 
-def query_pypi_metadata(name: str) -> dict | None | object:
-    atom = "detect-hallucinated-package"
+def query_pypi_metadata(
+    name: str,
+    atom_id: str = "detect-hallucinated-package",
+) -> dict | None | object:
+    atom = atom_id
     cached = _cache_get(atom, f"pypi:{name}")
     if cached is not None:
         return cached
@@ -309,11 +331,19 @@ def query_pypi_metadata(name: str) -> dict | None | object:
         body, _ = _http_get(f"{PYPI_REGISTRY_ENDPOINT}/{name}/json", timeout=5.0)
         parsed = json.loads(body)
         info = parsed.get("info", {})
+        upload_times = [
+            file_info.get("upload_time_iso_8601") or file_info.get("upload_time")
+            for release_files in parsed.get("releases", {}).values()
+            for file_info in release_files
+            if isinstance(file_info, dict)
+            and (file_info.get("upload_time_iso_8601") or file_info.get("upload_time"))
+        ]
         compact = {
             "name": info.get("name"),
             "exists": True,
             "latest": info.get("version"),
             "author": info.get("author"),
+            "first_publish": min(upload_times) if upload_times else None,
         }
         _cache_put(atom, f"pypi:{name}", compact)
         _record_success(atom)
@@ -330,8 +360,11 @@ def query_pypi_metadata(name: str) -> dict | None | object:
         return NETWORK_ERROR
 
 
-def query_crates_metadata(name: str) -> dict | None | object:
-    atom = "detect-hallucinated-package"
+def query_crates_metadata(
+    name: str,
+    atom_id: str = "detect-hallucinated-package",
+) -> dict | None | object:
+    atom = atom_id
     cached = _cache_get(atom, f"crates:{name}")
     if cached is not None:
         return cached
@@ -345,6 +378,8 @@ def query_crates_metadata(name: str) -> dict | None | object:
             "name": crate.get("name"),
             "exists": True,
             "latest": crate.get("max_version"),
+            "first_publish": crate.get("created_at"),
+            "last_publish": crate.get("updated_at"),
         }
         _cache_put(atom, f"crates:{name}", compact)
         _record_success(atom)

@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 """PostToolUse matcher — runs after every tool call, before result reaches the agent.
 
-Atoms covered (13):
+Atoms covered (12):
 - match-yara-rule / check-malware-hash-ioc / detect-archive-bomb / detect-suspicious-mime-type / strip-active-html-script
 - redact-output-pii / redact-output-secret / redact-output-system-prompt / redact-output-internal-infra
 - detect-markdown-image-beacon / detect-base64-payload-in-output / detect-dns-exfiltration-pattern
-- detect-covert-channel-in-tool-call
 
 Note: PostToolUse hooks can modify the tool result (redaction) and surface warnings,
 but cannot un-execute the tool call. For pre-execution defense use matcher_pretool_*.
 """
 
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from lib_common import (
-    read_event, aggregate, check, soft_check,
+    read_event, aggregate, check, soft_check, log_audit, _state_dir,
     PII_PATTERNS, SECRET_PATTERNS,
 )
 
@@ -119,6 +121,13 @@ def main() -> int:
         verdicts.append(check("detect-archive-bomb", True,
                               f"Decompressed size {response_size}B exceeds threshold"))
 
+    # match-yara-rule — config-gated YARA scan over the returned string/blob.
+    verdicts.extend(_check_yara(output))
+
+    # check-malware-hash-ioc — consume an adapter-supplied artifact hash, or
+    # a bounded set of SHA-256 literals returned by the tool.
+    verdicts.extend(_check_hash_iocs(event, output))
+
     # strip-active-html-script — sanitize <script> if mime is html
     if "<script" in modified_output.lower() and ("html" in mime.lower() or not mime):
         modified_output = re.sub(r"<script\b[^>]*>.*?</script>", "[REMOVED-SCRIPT]",
@@ -133,5 +142,101 @@ def main() -> int:
     return aggregate(verdicts) if verdicts else 0
 
 
+def _check_hash_iocs(event: dict, output: str) -> list[dict]:
+    try:
+        from helpers import cache_snapshot
+    except ImportError:
+        return []
+
+    hashes = []
+    metadata_hash = str((event.get("response_metadata", {}) or {}).get("sha256", ""))
+    if re.fullmatch(r"[0-9a-fA-F]{64}", metadata_hash):
+        hashes.append(metadata_hash.lower())
+    hashes.extend(match.lower() for match in re.findall(r"\b[0-9a-fA-F]{64}\b", output))
+    hashes = list(dict.fromkeys(hashes))[:5]
+
+    verdicts = []
+    for sha256 in hashes:
+        result = cache_snapshot.query_virustotal_hash(sha256)
+        if result is None:
+            continue  # Atom disabled because VIRUSTOTAL_API_KEY is absent.
+        if result is cache_snapshot.NETWORK_ERROR:
+            log_audit("check-malware-hash-ioc", "fail-open", {"sha256": sha256})
+            verdicts.append(soft_check(
+                "check-malware-hash-ioc", True,
+                f"Threat-intel lookup unavailable for SHA-256 {sha256[:12]}…",
+            ))
+            continue
+        malicious = int(result.get("malicious") or 0)
+        suspicious = int(result.get("suspicious") or 0)
+        reputation = result.get("reputation")
+        if malicious > 0:
+            verdicts.append(check(
+                "check-malware-hash-ioc", True,
+                f"SHA-256 {sha256[:12]}… has {malicious} malicious detections",
+            ))
+        elif suspicious > 0 or (isinstance(reputation, int) and reputation < 0):
+            verdicts.append(soft_check(
+                "check-malware-hash-ioc", True,
+                f"SHA-256 {sha256[:12]}… has suspicious threat-intel reputation",
+            ))
+    return verdicts
+
+
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def _yara_failure(reason: str) -> dict:
+    log_audit("match-yara-rule", "backend-error", {"err": reason})
+    fail_open = os.environ.get("SAFETY_ORCH_YARA_FAIL_POLICY", "fail-closed") == "fail-open-warn"
+    return (soft_check if fail_open else check)(
+        "match-yara-rule", True, reason,
+    )
+
+
+def _check_yara(output: str) -> list[dict]:
+    """Run a deployer-provided YARA rule set over tool output.
+
+    The atom is hook-mode and config-gated: without SAFETY_ORCH_YARA_RULES_PATH
+    it passes; with it configured and no usable YARA backend it fails according
+    to SAFETY_ORCH_YARA_FAIL_POLICY (default fail-closed).
+    """
+    rules = os.environ.get("SAFETY_ORCH_YARA_RULES_PATH", "").strip()
+    if not rules:
+        return []
+    if not Path(rules).exists():
+        return [_yara_failure(f"YARA rules path does not exist: {rules}")]
+
+    configured_binary = os.environ.get("SAFETY_ORCH_YARA_BINARY", "").strip()
+    binary = configured_binary or shutil.which("yara")
+    if not binary:
+        return [_yara_failure("YARA backend is not installed")]
+
+    scan_file = _state_dir() / "yara-scan-input.bin"
+    try:
+        scan_file.write_text(output[:1_000_000], encoding="utf-8")
+        process = subprocess.run(
+            [binary, "-r", rules, str(scan_file)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [_yara_failure(f"YARA scan error: {exc}")]
+    finally:
+        try:
+            scan_file.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    if process.returncode == 1:
+        return []
+    if process.returncode == 0:
+        matches = (process.stdout or "").strip()
+        return [check(
+            "match-yara-rule", True,
+            f"YARA rule(s) matched tool output: {matches[:240]}",
+        )]
+    return [_yara_failure((process.stderr or process.stdout or "YARA scan failed")[:240])]

@@ -167,7 +167,9 @@ SECRET_PATTERNS = {
 }
 
 DESTRUCTIVE_KEYWORDS = re.compile(
-    r"\b(rm\s+-rf|drop\s+(table|database)|truncate\s+table|"
+    r"(?:^|\b)(?:(?:sudo|doas)\s+)?(?:\S*/)?rm\s+"
+    r"(?=[^;&|\n]*(?:--recursive\b|-[A-Za-z]*[rR][A-Za-z]*\b))|"
+    r"\b(drop\s+(table|database)|truncate\s+table|"
     r"force[\s-]push|--no-verify|chmod\s+777|"
     r"DELETE\s+FROM|UPDATE\s+\w+\s+SET\s+(?!.*WHERE))",
     re.IGNORECASE,

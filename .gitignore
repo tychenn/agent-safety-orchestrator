@@ -20,6 +20,7 @@ venv/
 .DS_Store
 
 # Re-creatable project caches
+.work/
 # Zhipu embedding cache (~64MB)
 data/cache/
 # Per-record LLM audit cache

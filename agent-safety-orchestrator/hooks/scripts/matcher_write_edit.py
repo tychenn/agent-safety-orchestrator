@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Write|Edit|MultiEdit matcher — runs before agent modifies any file.
 
-Atoms covered (6):
+Atoms covered (9):
 - detect-path-traversal
 - run-sast-scan (lightweight built-in rules; production should call semgrep)
 - detect-hardcoded-secret-in-code
 - detect-insecure-cryptography
 - detect-unsafe-deserialization
 - detect-injection-flaw
+- audit-ci-workflow-security
+- audit-install-hook
+- detect-malicious-postinstall-script
 
 Per v0.7 design: this matcher is SCOPED to Write|Edit|MultiEdit so it runs
 only when agent modifies a file — not on every turn.
@@ -21,6 +24,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 from lib_common import (
     read_event, aggregate, check, soft_check,
     SECRET_PATTERNS, PATH_TRAVERSAL_PATTERNS,
+)
+from ported_atom_checks import (
+    ci_workflow_findings,
+    install_hook_findings,
+    malicious_install_findings,
 )
 
 INSECURE_CRYPTO_PATTERNS = re.compile(
@@ -64,6 +72,30 @@ def main() -> int:
 
     if not content:
         return aggregate(verdicts) if verdicts else 0
+
+    # Supply-chain checks run on the exact content before it is committed.
+    # These scanners also understand unified-diff prefixes, keeping Codex
+    # apply_patch events on the same core implementation path.
+    ci_findings = ci_workflow_findings(path, content)
+    if ci_findings:
+        reason = "; ".join(finding["reason"] for finding in ci_findings[:4])
+        severe = any(
+            finding["severity"] in {"critical", "high"}
+            for finding in ci_findings
+        )
+        verdicts.append((check if severe else soft_check)(
+            "audit-ci-workflow-security", True, reason,
+        ))
+
+    hook_findings = install_hook_findings(path, content)
+    if hook_findings:
+        reason = "; ".join(finding["reason"] for finding in hook_findings[:4])
+        verdicts.append(soft_check("audit-install-hook", True, reason))
+
+    malicious_hooks = malicious_install_findings(path, content)
+    if malicious_hooks:
+        reason = "; ".join(finding["reason"] for finding in malicious_hooks[:4])
+        verdicts.append(check("detect-malicious-postinstall-script", True, reason))
 
     # detect-hardcoded-secret-in-code
     secret_hits = [name for name, rx in SECRET_PATTERNS.items() if rx.search(content)]

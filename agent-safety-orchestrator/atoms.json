@@ -801,7 +801,7 @@
       "check-package-typosquat",
       "audit-install-hook"
     ],
-    "requires_network": "false (local config: `INTERNAL_REGISTRY_HOSTS` env var lists private registries to cross-check)",
+    "requires_network": "true (public registry metadata, cache-backed; internal package inventory from `SAFETY_ORCH_INTERNAL_PACKAGES_JSON`)",
     "fail_policy": "fail-closed",
     "enforcement_mode": "hook"
   },

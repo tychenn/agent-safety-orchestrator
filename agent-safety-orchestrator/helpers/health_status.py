@@ -42,6 +42,7 @@ NETWORK_ATOMS = {
     "check-package-cve": "https://api.osv.dev/v1",
     "detect-hallucinated-package": "https://registry.npmjs.org",
     "check-package-recency-anomaly": "https://registry.npmjs.org",
+    "check-dependency-confusion": "https://registry.npmjs.org",
     "check-malware-hash-ioc": "https://www.virustotal.com/api/v3",
 }
 

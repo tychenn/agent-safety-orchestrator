@@ -96,6 +96,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--page-size", type=int, default=DEFAULT_PAGE_SIZE,
                    help="`first` parameter, default %(default)s")
     p.add_argument("--max-servers", type=int, default=0)
+    p.add_argument(
+        "--max-pages-per-query",
+        type=int,
+        default=0,
+        help="Stop each query after this many API pages. 0 = no page cap.",
+    )
     p.add_argument("--no-content-filter", action="store_true")
     p.add_argument("--overwrite", action="store_true")
     p.add_argument("--request-delay", type=float, default=DEFAULT_REQUEST_DELAY)
@@ -178,7 +184,8 @@ def normalized_dirname(namespace: str, slug: str) -> str:
 
 
 def search_query(api_base: str, query: str, page_size: int,
-                 request_delay: float) -> list[ServerCandidate]:
+                 request_delay: float,
+                 max_pages_per_query: int = 0) -> list[ServerCandidate]:
     base = api_base.rstrip("/")
     cursor: str | None = None
     found: list[ServerCandidate] = []
@@ -203,6 +210,12 @@ def search_query(api_base: str, query: str, page_size: int,
         next_cursor = page_info.get("endCursor") if isinstance(page_info, dict) else None
         print(f"[glama] q={query!r} page={pages} got={len(items)} running={len(found)} more={has_next}",
               file=sys.stderr)
+        if max_pages_per_query and pages >= max_pages_per_query:
+            print(
+                f"[glama] q={query!r} stopped at max_pages_per_query={max_pages_per_query}",
+                file=sys.stderr,
+            )
+            break
         if not items or not has_next or not isinstance(next_cursor, str):
             break
         cursor = next_cursor
@@ -241,13 +254,19 @@ def write_metadata(dest: Path, c: ServerCandidate) -> None:
 
 def main() -> int:
     args = parse_args()
-    if args.max_servers < 0 or args.page_size < 1:
+    if args.max_servers < 0 or args.max_pages_per_query < 0 or args.page_size < 1:
         raise ValueError("Invalid numeric flag")
 
     queries = tuple(args.queries or DEFAULT_QUERIES)
     by_id: dict[str, ServerCandidate] = {}
     for q in queries:
-        for c in search_query(args.api_base, q, args.page_size, args.request_delay):
+        for c in search_query(
+            args.api_base,
+            q,
+            args.page_size,
+            args.request_delay,
+            args.max_pages_per_query,
+        ):
             existing = by_id.get(c.server_id)
             if existing is None:
                 by_id[c.server_id] = c

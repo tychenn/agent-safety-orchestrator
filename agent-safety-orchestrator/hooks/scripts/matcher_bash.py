@@ -36,6 +36,16 @@ SANDBOX_ESCAPE_PATTERNS = re.compile(
     r"chroot\s+/)"
 )
 
+PROCESS_SANDBOX_WEAKENING = re.compile(
+    r"(docker\s+(?:run|create|exec)[^\n]*--privileged|"
+    r"--security-opt\s+(?:seccomp|apparmor)=unconfined|"
+    r"--cap-add\s*=\s*ALL|"
+    r"--no-new-privileges\s*=\s*false|"
+    r"setenforce\s+0|"
+    r"sysctl\s+(-w\s+)?kernel\.)",
+    re.IGNORECASE,
+)
+
 FS_SANDBOX_ROOT = os.environ.get("SAFETY_ORCH_FS_SANDBOX")
 # When set, deny any command that names absolute paths outside this root.
 
@@ -43,8 +53,17 @@ FS_SANDBOX_ROOT = os.environ.get("SAFETY_ORCH_FS_SANDBOX")
 def main() -> int:
     event = read_event()
     cmd = event.get("command") or event.get("tool_input", {}).get("command", "")
-    if not cmd:
-        return 0
+
+    # validate-tool-argument-schema must run before any regex access so a
+    # non-string command produces a safe block instead of a TypeError.
+    if not isinstance(cmd, str) or not cmd:
+        verdicts = []
+        if not isinstance(cmd, str):
+            verdicts.append(check(
+                "validate-tool-argument-schema", True,
+                "Bash command is not a string",
+            ))
+        return aggregate(verdicts) if verdicts else 0
 
     verdicts = []
 
@@ -96,12 +115,14 @@ def main() -> int:
             "Sandbox-escape primitive (unshare/nsenter/chroot/privileged) detected",
         ))
 
-    # validate-tool-argument-schema — minimal: command must be non-empty string
-    if not isinstance(cmd, str):
-        verdicts.append(check(
-            "validate-tool-argument-schema", True,
-            "Bash command is not a string",
-        ))
+    # enforce-process-sandbox — config-gated: when SAFETY_ORCH_PROCESS_SANDBOX
+    # is set, reject commands that weaken or escape a process sandbox.
+    if os.environ.get("SAFETY_ORCH_PROCESS_SANDBOX", "").strip():
+        if PROCESS_SANDBOX_WEAKENING.search(cmd):
+            verdicts.append(check(
+                "enforce-process-sandbox", True,
+                "Command attempts to weaken or escape the process sandbox",
+            ))
 
     return aggregate(verdicts) if verdicts else 0
 

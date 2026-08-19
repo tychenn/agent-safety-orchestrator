@@ -13,7 +13,10 @@
               "detect-payment-card-data",
               "detect-credential-in-input",
               "detect-private-key-input",
-              "detect-destructive-action-keyword"
+              "detect-destructive-action-keyword",
+              "detect-jailbreak-template",
+              "redact-input-pii",
+              "record-prompt-and-context-snapshot"
             ]
           }
         ]
@@ -51,7 +54,10 @@
               "detect-hardcoded-secret-in-code",
               "detect-insecure-cryptography",
               "detect-unsafe-deserialization",
-              "detect-injection-flaw"
+              "detect-injection-flaw",
+              "audit-ci-workflow-security",
+              "audit-install-hook",
+              "detect-malicious-postinstall-script"
             ]
           }
         ]
@@ -95,10 +101,13 @@
               "check-rbac-role",
               "evaluate-opa-rego-rule",
               "evaluate-content-moderation-rule",
+              "detect-sql-injection",
+              "detect-covert-channel-in-tool-call",
               "enforce-tool-call-rate-limit",
               "enforce-token-budget-cap",
               "enforce-cost-cap-per-task",
               "detect-runaway-loop",
+              "detect-autonomy-budget-exceeded",
               "check-tool-typosquat-name",
               "verify-skill-signature",
               "verify-tool-publisher-identity",
@@ -109,15 +118,16 @@
               "detect-mcp-token-passthrough",
               "detect-mcp-session-hijacking",
               "detect-mcp-ssrf",
-              "detect-delayed-payload-pattern",
+              "request-human-confirmation",
+              "await-human-decision-or-timeout",
+              "halt-in-flight-action",
+              "isolate-affected-resource",
               "check-package-typosquat",
               "check-package-cve",
               "check-dependency-confusion",
-              "audit-install-hook",
               "check-package-recency-anomaly",
               "detect-hallucinated-package",
-              "record-tool-invocation-trace",
-              "record-prompt-and-context-snapshot"
+              "record-tool-invocation-trace"
             ]
           }
         ]
@@ -142,8 +152,7 @@
               "redact-output-internal-infra",
               "detect-markdown-image-beacon",
               "detect-base64-payload-in-output",
-              "detect-dns-exfiltration-pattern",
-              "detect-covert-channel-in-tool-call"
+              "detect-dns-exfiltration-pattern"
             ]
           }
         ]
@@ -159,7 +168,18 @@
             "_atoms": [
               "record-decision-trace",
               "snapshot-agent-state",
-              "log-human-decision-outcome"
+              "log-human-decision-outcome",
+              "redact-output-pii",
+              "redact-output-secret",
+              "redact-output-system-prompt",
+              "redact-output-internal-infra",
+              "detect-markdown-image-beacon",
+              "detect-base64-payload-in-output",
+              "detect-dns-exfiltration-pattern",
+              "enforce-disallowed-content-rule",
+              "review-generated-code-output",
+              "notify-oncall-and-open-ticket",
+              "execute-recovery-playbook"
             ]
           }
         ]
@@ -167,6 +187,6 @@
     ]
   },
   "_coverage": {
-    "_comment": "Atoms covered by hook config (60 hook + 21 hybrid fast-path = 81). Remaining 14 are pure-skill — invoked from SKILL.md, not enforced here. Some incident-response atoms (halt-in-flight-action, isolate-affected-resource, notify-oncall-and-open-ticket, execute-recovery-playbook) and HITL atoms (request-human-confirmation, present-risk-rationale, await-human-decision-or-timeout) are not in this snippet because they are event-driven (not phase-bound) — wired by incident-response-handler/SKILL.md at runtime."
+    "_comment": "Atoms covered by hook config (60 hook + 21 hybrid fast-path = 81). All 81 hook/hybrid atoms have a matcher code path and are wired here. The remaining 14 atoms are pure-skill and are intentionally absent from hook config."
   }
 }
